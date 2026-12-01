@@ -30,6 +30,9 @@ export const config = {
   smtpUser: process.env.SMTP_USER || '',
   smtpPass: process.env.SMTP_PASS || '',
   emailFrom: process.env.EMAIL_FROM || '"Sabor Politécnico" <no-reply@saborpolitecnico.com>',
+  // Notificaciones push (RF-46): cuenta de servicio de Firebase, el JSON
+  // tal cual o en base64. Sin ella las notificaciones quedan desactivadas.
+  firebaseServiceAccount: process.env.FIREBASE_SERVICE_ACCOUNT || '',
   // Pago con tarjeta (RF-22). Sin token y URL de respuesta el pago con
   // tarjeta queda desactivado (la API responde 503). StoreID es opcional.
   payphone: {

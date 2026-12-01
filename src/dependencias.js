@@ -20,6 +20,10 @@ import { crearSucursalRepository } from './repositories/sucursalRepository.js';
 import { crearRestauranteRepository } from './repositories/restauranteRepository.js';
 import { crearAfiliacionRepository } from './repositories/afiliacionRepository.js';
 import { crearMesaRepository } from './repositories/mesaRepository.js';
+import { crearDispositivoRepository } from './repositories/dispositivoRepository.js';
+import { crearDispositivoService } from './services/dispositivoService.js';
+import { crearNotificacionService } from './services/notificacionService.js';
+import { crearEnviadorFcm } from './services/push/enviadorFcm.js';
 import { crearMesaService } from './services/mesaService.js';
 import { crearAfiliacionService } from './services/afiliacionService.js';
 import { crearRestauranteService, crearSucursalService } from './services/restauranteService.js';
@@ -71,7 +75,8 @@ const repositorios = {
   sucursales: crearSucursalRepository(modelos),
   restaurantes: crearRestauranteRepository(modelos),
   afiliaciones: crearAfiliacionRepository(modelos),
-  mesas: crearMesaRepository(modelos)
+  mesas: crearMesaRepository(modelos),
+  dispositivos: crearDispositivoRepository(modelos)
 };
 
 const contrasenias = crearContrasenias(bcrypt);
@@ -82,17 +87,27 @@ const otps = otpService;
 /** Cambiar de pasarela = cambiar esta línea (contrato en pasarelas/pasarelaPago.js). */
 const pasarela = crearPasarelaPayphone(config.payphone);
 
+/** Notificaciones push del pedido y del pago (RF-46, RN-29). */
+export const notificacionService = crearNotificacionService({
+  dispositivos: repositorios.dispositivos,
+  enviador: crearEnviadorFcm({ cuentaServicio: config.firebaseServiceAccount })
+});
+
+/** Teléfonos que reciben las notificaciones (RF-47). */
+export const dispositivoService = crearDispositivoService(repositorios);
+
 /** Clientes por restaurante (DERCAS 12, RF-43 a RF-45). */
 export const afiliacionService = crearAfiliacionService({ ...repositorios, versionLegal: VERSION_LEGAL });
 
 export const pedidoService = crearPedidoService({
   afiliacion: afiliacionService,
   ...repositorios,
+  notificaciones: notificacionService,
   transacciones,
   reloj: () => ahoraLocal()
 });
 
-export const pagoService = crearPagoService(repositorios);
+export const pagoService = crearPagoService({ ...repositorios, notificaciones: notificacionService });
 
 export const productoService = crearProductoService(repositorios);
 
@@ -103,6 +118,7 @@ export const pagoTarjetaService = crearPagoTarjetaService({
   pedidos: repositorios.pedidos,
   pagos: repositorios.pagos,
   intentos: repositorios.intentos,
+  notificaciones: notificacionService,
   transacciones,
   // La app abre nuestra página intermedia, no la de la pasarela (ver /pagos/payphone/ir).
   urlIntermedia: (urlPago) => {

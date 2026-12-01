@@ -1,6 +1,7 @@
 import { ErrorNegocio } from '../errors/ErrorNegocio.js';
 import { aCentavos, comprobarPasarela } from './pasarelas/pasarelaPago.js';
 import { SIN_FILTRO } from './alcance.js';
+import { SIN_NOTIFICACIONES } from './notificacionService.js';
 
 /** Solo un pago pendiente se puede reemplazar por el de la tarjeta. */
 const ESTADOS_PAGO_ABIERTOS = ['pendiente'];
@@ -36,6 +37,7 @@ export const crearPagoTarjetaService = ({
   transacciones,
   urlIntermedia,
   generarReferencia,
+  notificaciones = SIN_NOTIFICACIONES,
   registro = console
 }) => {
   comprobarPasarela(pasarela);
@@ -43,12 +45,13 @@ export const crearPagoTarjetaService = ({
   /**
    * Registra el pago aprobado. Bloquea intento y pedido para no cruzarse
    * con una cancelación del personal ni con un segundo retorno. Devuelve
-   * false si el pedido ya tenía otro pago cerrado (cobro duplicado).
+   * `{ registrado: false }` si el pedido ya tenía otro pago cerrado (cobro
+   * duplicado), y el cliente y el estado del pago si se acaba de guardar.
    */
   const registrarAprobado = (intento, confirmacion) =>
     transacciones.ejecutar(async (t) => {
       const tx = await intentos.bloquear(intento.id, t);
-      if (tx.estado === 'aprobada') return true;
+      if (tx.estado === 'aprobada') return { registrado: true };
 
       const pedido = await pedidos.bloquear(tx.pedido_id, t, SIN_FILTRO);
       await intentos.actualizar(
@@ -69,16 +72,17 @@ export const crearPagoTarjetaService = ({
         // Cancelado mientras el cliente pagaba: el dinero se devuelve a mano.
         estado: pedido.estado === 'cancelado' ? 'reembolsado' : 'aprobado'
       };
+      const guardado = { registrado: true, clienteId: pedido.cliente_id, estado: datosPago.estado };
       const pago = await pagos.bloquearDelPedido(pedido.id, t);
       if (!pago) {
         await pagos.crear({ pedido_id: pedido.id, ...datosPago }, t);
-        return true;
+        return guardado;
       }
       if (ESTADOS_PAGO_ABIERTOS.includes(pago.estado)) {
         await pagos.actualizar(pago, datosPago, t);
-        return true;
+        return guardado;
       }
-      return false;
+      return { registrado: false };
     });
 
   const cancelar = async (intento) => {
@@ -161,11 +165,17 @@ export const crearPagoTarjetaService = ({
         return { resultado: RETORNO.NO_COINCIDE, pedidoId };
       }
 
-      if (!(await registrarAprobado(intento, confirmacion))) {
+      const guardado = await registrarAprobado(intento, confirmacion);
+      if (!guardado.registrado) {
         registro.error(
           `[${pasarela.nombre}] Pedido ${pedidoId} ya tenía pago cerrado; cobro ${confirmacion.transaccionId} por devolver.`
         );
         return { resultado: RETORNO.YA_PAGADO, pedidoId };
+      }
+      // Aprobado, o reembolsado si el restaurante canceló mientras pagaba.
+      // Después del commit y sin esperar a Firebase (RN-29).
+      if (guardado.estado) {
+        void notificaciones.pagoActualizado({ clienteId: guardado.clienteId, pedidoId, estado: guardado.estado });
       }
       return { resultado: RETORNO.APROBADO, pedidoId };
     }

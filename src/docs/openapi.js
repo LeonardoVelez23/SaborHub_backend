@@ -1409,6 +1409,44 @@ export const openapi = {
         responses: { ...ok('Guardado', ref('Carrito')), ...E400, ...E401, ...E403 }
       }
     },
+    '/dispositivos': {
+      put: {
+        tags: ['App del cliente'],
+        summary: 'Registrar o renovar el token de notificaciones push (RF-47)',
+        description:
+          'Token de Firebase Cloud Messaging del teléfono. Se llama al iniciar sesión (si el cliente dio el permiso de notificaciones) y cuando FCM renueva el token. Si el token era de otro cliente, pasa a este (RN-31). Máximo 10 por cliente: al pasar de 10 se borra el que lleva más tiempo sin renovarse. Las notificaciones llevan `data` `{tipo: pedido|pago, pedido_id, estado, ruta: /pedidos/<id>}` y en Android usan el canal `pedidos`.',
+        ...protegido(['cliente']),
+        ...cuerpo({
+          type: 'object',
+          required: ['token', 'plataforma'],
+          properties: {
+            token: { type: 'string', minLength: 1, maxLength: 255 },
+            plataforma: { type: 'string', enum: ['android', 'ios'] }
+          }
+        }),
+        responses: {
+          ...ok('Registrado', {
+            type: 'object',
+            properties: {
+              plataforma: { type: 'string', enum: ['android', 'ios'] },
+              ultimo_registro: { type: 'string', format: 'date-time' }
+            }
+          }),
+          ...E400,
+          ...E401,
+          ...E403
+        }
+      },
+      delete: {
+        tags: ['App del cliente'],
+        summary: 'Dejar de recibir notificaciones en este teléfono',
+        description:
+          'Al cerrar sesión, al desactivar las notificaciones y antes de eliminar la cuenta. Solo borra el token si es del cliente de la sesión; si no existe responde igual 200 (el resultado es el mismo).',
+        ...protegido(['cliente']),
+        ...cuerpo({ type: 'object', required: ['token'], properties: { token: { type: 'string', minLength: 1, maxLength: 255 } } }),
+        responses: { ...ok('Eliminado', undefined), ...E400, ...E401, ...E403 }
+      }
+    },
     '/privacidad/mis-datos': {
       get: {
         tags: ['App del cliente'],
@@ -1424,6 +1462,7 @@ export const openapi = {
               ingreso_biometrico: lista({ type: 'object', description: 'dispositivo, activado_en, ultimo_uso (sin la credencial)' }),
               carrito: lista({ type: 'object', description: 'producto (nombre), cantidad, agregado_en' }),
               restaurantes: lista({ type: 'object', description: 'restaurante, estado, origen, version_legal, afiliado_en (con quién compartió sus datos)' }),
+              notificaciones: lista({ type: 'object', description: 'plataforma, token (FCM), ultimo_registro: teléfonos que reciben notificaciones push' }),
               aceptacion_legal: { type: ['object', 'null'], description: 'version, aceptado_en' },
               pedidos: lista({ type: 'object', description: 'id, fecha, hora, modalidad, estado, valor_total, productos[], pago' })
             }

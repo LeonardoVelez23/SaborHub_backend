@@ -1,4 +1,5 @@
 import { ErrorNegocio } from '../errors/ErrorNegocio.js';
+import { SIN_NOTIFICACIONES } from './notificacionService.js';
 import { SIN_FILTRO, alcanceDe, sucursalDeProductos } from './alcance.js';
 import { abiertaEn } from './horario.js';
 import {
@@ -22,7 +23,17 @@ import {
  *
  * `usuario` es el de la sesión: {id, rol}.
  */
-export const crearPedidoService = ({ pedidos, productos, pagos, personas, sucursales, afiliacion, transacciones, reloj }) => {
+export const crearPedidoService = ({
+  pedidos,
+  productos,
+  pagos,
+  personas,
+  sucursales,
+  afiliacion,
+  transacciones,
+  reloj,
+  notificaciones = SIN_NOTIFICACIONES
+}) => {
   const esCliente = (usuario) => usuario.rol === 'cliente';
   /** El cliente ve lo suyo (se filtra por cliente); el personal, su alcance. */
   const alcanceDel = (usuario) => (esCliente(usuario) ? SIN_FILTRO : alcanceDe(usuario));
@@ -217,13 +228,14 @@ export const crearPedidoService = ({ pedidos, productos, pagos, personas, sucurs
      * no devuelven el stock dos veces.
      */
     actualizar: async (id, usuario, { estado, empleado_id, empleado_preparacion_id, modalidad }) => {
-      await transacciones.ejecutar(async (t) => {
+      const cambio = await transacciones.ejecutar(async (t) => {
         const pedido = await pedidos.bloquear(id, t, alcanceDe(usuario));
         if (!pedido) throw new ErrorNegocio('Pedido no encontrado', 404);
         if (usuario.rol === 'mesero') {
           validarCambioDeMesero(pedido, { estado, empleado_id, empleado_preparacion_id, modalidad });
         }
 
+        const estadoAnterior = pedido.estado;
         if (estado) validarTransicion(pedido.estado, estado, usuario.rol?.toLowerCase());
 
         const nuevoEstado = estado ?? pedido.estado;
@@ -260,7 +272,13 @@ export const crearPedidoService = ({ pedidos, productos, pagos, personas, sucurs
           },
           t
         );
+        return { clienteId: pedido.cliente_id, cambioDeEstado: nuevoEstado !== estadoAnterior, estado: nuevoEstado };
       });
+      // Después del commit y sin esperar a Firebase (RN-29). El cliente no
+      // cambia el estado de sus pedidos, así que siempre lo hizo el personal.
+      if (cambio.cambioDeEstado) {
+        void notificaciones.pedidoActualizado({ clienteId: cambio.clienteId, pedidoId: Number(id), estado: cambio.estado });
+      }
       return pedidos.buscarCompleto(id, SIN_FILTRO);
     },
 
