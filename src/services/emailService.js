@@ -29,12 +29,12 @@ export const sendPasswordResetEmail = async (to, otp, nombre) => {
     <head>
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>Código de verificación - Sabor Politécnico</title>
+      <title>Código de verificación - SaborHub</title>
       <style>
         body {
           font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-          background-color: #F9F9FF;
-          color: #111C2C;
+          background-color: #F6F4F0;
+          color: #1C1917;
           margin: 0;
           padding: 0;
         }
@@ -44,24 +44,29 @@ export const sendPasswordResetEmail = async (to, otp, nombre) => {
           background-color: #FFFFFF;
           border-radius: 16px;
           overflow: hidden;
-          box-shadow: 0 10px 40px rgba(0,0,0,0.5);
-          border: 1px solid #E2E8F0;
+          box-shadow: 0 4px 20px rgba(28, 25, 23, 0.08);
+          border: 1px solid #E2DDD5;
         }
         .header {
-          background: linear-gradient(135deg, #1A365D, #0F233F);
+          background-color: #FFFFFF;
+          border-top: 4px solid #C8431B;
+          border-bottom: 1px solid #E2DDD5;
           padding: 32px 30px;
           text-align: center;
         }
         .header h1 {
           margin: 0;
-          color: #fff;
+          color: #1C1917;
           font-size: 22px;
           font-weight: 700;
           letter-spacing: 0.5px;
         }
+        .header h1 span {
+          color: #B33814;
+        }
         .header p {
           margin: 6px 0 0;
-          color: rgba(255,255,255,0.75);
+          color: #57534E;
           font-size: 13px;
         }
         .body {
@@ -69,67 +74,65 @@ export const sendPasswordResetEmail = async (to, otp, nombre) => {
           line-height: 1.7;
         }
         .body p {
-          color: #4A5568;
+          color: #57534E;
           font-size: 15px;
           margin-bottom: 18px;
         }
         .otp-box {
-          background: #EDF2F7;
-          border: 2px solid #1A365D;
+          background: #F6F4F0;
+          border: 2px solid #1C1917;
           border-radius: 14px;
           padding: 28px 20px;
           text-align: center;
           margin: 28px 0;
-          box-shadow: 0 0 30px rgba(225,29,72,0.15);
         }
         .otp-label {
           font-size: 11px;
           text-transform: uppercase;
           letter-spacing: 2px;
-          color: #718096;
+          color: #6B6660;
           margin-bottom: 12px;
         }
         .otp-code {
           font-size: 52px;
           font-weight: 800;
           letter-spacing: 14px;
-          color: #111C2C;
+          color: #1C1917;
           font-family: 'Courier New', monospace;
-          text-shadow: 0 0 20px rgba(225,29,72,0.4);
         }
         .otp-expiry {
           margin-top: 12px;
           font-size: 12px;
-          color: #1A365D;
+          color: #B33814;
           font-weight: 600;
         }
         .note {
           font-size: 13px;
-          color: #718096;
+          color: #57534E;
           margin-top: 20px;
           padding: 14px 16px;
-          background-color: #F9F9FF;
+          background-color: #F6F4F0;
           border-radius: 8px;
-          border-left: 3px solid #F6AD55;
+          border-left: 3px solid #C8431B;
         }
         .footer {
-          background-color: #F9F9FF;
+          background-color: #F6F4F0;
           padding: 18px 20px;
           text-align: center;
           font-size: 12px;
-          color: #718096;
-          border-top: 1px solid #E2E8F0;
+          color: #6B6660;
+          border-top: 1px solid #E2DDD5;
         }
       </style>
     </head>
     <body>
       <div class="container">
         <div class="header">
-          <h1>🍽️ Sabor Politécnico</h1>
+          <h1>🍽️ Sabor<span>Hub</span></h1>
           <p>Restablecimiento de contraseña</p>
         </div>
         <div class="body">
-          <p>Hola <strong style="color:#111C2C">${escaparHtml(nombre)}</strong>,</p>
+          <p>Hola <strong style="color:#1C1917">${escaparHtml(nombre)}</strong>,</p>
           <p>Recibimos una solicitud para restablecer la contraseña de tu cuenta. Usa el siguiente código de verificación:</p>
 
           <div class="otp-box">
@@ -138,14 +141,14 @@ export const sendPasswordResetEmail = async (to, otp, nombre) => {
             <div class="otp-expiry">⏱ Válido por 15 minutos</div>
           </div>
 
-          <p>Ingresa este código en la pantalla de recuperación de contraseña de <strong style="color:#1A365D">Sabor Politécnico</strong> junto con tu nueva contraseña.</p>
+          <p>Ingresa este código en la pantalla de recuperación de contraseña de <strong style="color:#1C1917">SaborHub</strong> junto con tu nueva contraseña.</p>
 
           <div class="note">
             🔒 Si tú no solicitaste este cambio, puedes ignorar este correo. Tu contraseña actual permanecerá sin cambios.
           </div>
         </div>
         <div class="footer">
-          <p>&copy; ${new Date().getFullYear()} Sabor Politécnico — ESPAM Manuel Félix López</p>
+          <p>&copy; ${new Date().getFullYear()} SaborHub · Plataforma de pedidos a restaurantes</p>
         </div>
       </div>
     </body>
@@ -157,7 +160,7 @@ export const sendPasswordResetEmail = async (to, otp, nombre) => {
     try {
       // Extraer nombre y correo del remitente desde config.emailFrom
       let senderEmail = process.env.BREVO_SENDER_EMAIL || 'admin@logrod.com';
-      let senderName = 'Sabor Politécnico';
+      let senderName = 'SaborHub';
 
       if (config.emailFrom) {
         const match = config.emailFrom.match(/(?:"?([^"]*)"?\s)?<?([^>]+)>?/);
@@ -177,7 +180,7 @@ export const sendPasswordResetEmail = async (to, otp, nombre) => {
         body: JSON.stringify({
           sender: { name: senderName, email: senderEmail },
           to: [{ email: to, name: nombre }],
-          subject: 'Restablecer tu contraseña - Sabor Politécnico',
+          subject: 'Restablecer tu contraseña - SaborHub',
           htmlContent: htmlContent
         })
       });
@@ -200,7 +203,7 @@ export const sendPasswordResetEmail = async (to, otp, nombre) => {
   if (!config.smtpUser || !config.smtpPass) {
     console.log('\n------------------ [EMAIL DE PRUEBA (MODO SIMULADO)] ------------------');
     console.log(`Para: ${to}`);
-    console.log(`Asunto: Restablece tu contraseña - Sabor Politécnico`);
+    console.log(`Asunto: Restablecer tu contraseña - SaborHub`);
     console.log(`Código OTP: ${otp}`);
     console.log('-------------------------------------------------------------------------\n');
     return { success: true, simulated: true };
@@ -211,7 +214,7 @@ export const sendPasswordResetEmail = async (to, otp, nombre) => {
   const mailOptions = {
     from: config.emailFrom,
     to,
-    subject: 'Restablecer tu contraseña - Sabor Politécnico',
+    subject: 'Restablecer tu contraseña - SaborHub',
     html: htmlContent
   };
 

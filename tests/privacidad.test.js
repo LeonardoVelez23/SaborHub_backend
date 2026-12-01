@@ -113,7 +113,11 @@ describe('Privacidad del cliente (LOPDP y tiendas)', () => {
       expect(res.status).toBe(200);
       expect(res.headers['content-type']).toContain('text/html');
       expect(res.text).toContain('<!doctype html>');
-      expect(res.text).toContain('#1A365D');
+      expect(res.text).toContain('#F6F4F0');
+      expect(res.text).toContain('#1C1917');
+      expect(res.text).toContain('#C8431B');
+      expect(res.text).toContain('#B33814');
+      expect(res.text).not.toContain('#1A365D');
       expect(res.text).not.toContain('<script');
     });
 

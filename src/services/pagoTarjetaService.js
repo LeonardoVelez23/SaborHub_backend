@@ -112,12 +112,17 @@ export const crearPagoTarjetaService = ({
         monto: pedido.valor_total
       });
 
+      const restaurante = pedido.sucursal?.restaurante?.nombre;
+      const descripcion = (
+        restaurante ? `Pedido #${pedido.id} · SaborHub · ${restaurante}` : `Pedido #${pedido.id} · SaborHub`
+      ).slice(0, 100);
+
       let urlPago;
       try {
         ({ urlPago } = await pasarela.preparar({
           referencia: intento.client_tx_id,
           centavos: aCentavos(pedido.valor_total),
-          descripcion: `Pedido #${pedido.id} · Sabor Politécnico`
+          descripcion
         }));
       } catch (error) {
         await intentos.eliminar(intento);

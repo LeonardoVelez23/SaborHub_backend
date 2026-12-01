@@ -53,8 +53,27 @@ describe('Pago con tarjeta con una pasarela cualquiera (RF-22)', () => {
   it('prepara el cobro en centavos y devuelve la página intermedia', async () => {
     const { servicio, pasarela } = armar();
     const res = await servicio.preparar(7, 1);
-    expect(pasarela.preparar).toHaveBeenCalledWith(expect.objectContaining({ referencia: 'SP7-abc', centavos: 600 }));
+    expect(pasarela.preparar).toHaveBeenCalledWith(
+      expect.objectContaining({ referencia: 'SP7-abc', centavos: 600, descripcion: 'Pedido #7 · SaborHub' })
+    );
     expect(res).toEqual({ url: 'https://api.test/ir?u=https://pasarela.test/SP7-abc', client_transaction_id: 'SP7-abc' });
+  });
+
+  it('incluye el nombre del restaurante en la descripción cuando viene con el pedido', async () => {
+    const { servicio, pasarela } = armar({
+      pedido: {
+        id: 7,
+        cliente_id: 1,
+        estado: 'solicitado',
+        valor_total: 6,
+        pago: null,
+        sucursal: { id: 1, nombre: 'Principal', restaurante: { id: 1, nombre: 'La Parrilla' } }
+      }
+    });
+    await servicio.preparar(7, 1);
+    expect(pasarela.preparar).toHaveBeenCalledWith(
+      expect.objectContaining({ descripcion: 'Pedido #7 · SaborHub · La Parrilla' })
+    );
   });
 
   it('no deja pagar el pedido de otro cliente ni uno cancelado', async () => {

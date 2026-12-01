@@ -29,7 +29,7 @@ export const config = {
   smtpPort: parseInt(process.env.SMTP_PORT || '587', 10),
   smtpUser: process.env.SMTP_USER || '',
   smtpPass: process.env.SMTP_PASS || '',
-  emailFrom: process.env.EMAIL_FROM || '"Sabor Politécnico" <no-reply@saborpolitecnico.com>',
+  emailFrom: process.env.EMAIL_FROM || '"SaborHub" <no-reply@saborhub.com>',
   // Notificaciones push (RF-46): cuenta de servicio de Firebase, el JSON
   // tal cual o en base64. Sin ella las notificaciones quedan desactivadas.
   firebaseServiceAccount: process.env.FIREBASE_SERVICE_ACCOUNT || '',

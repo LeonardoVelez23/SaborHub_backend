@@ -73,6 +73,7 @@ describe('Pago con tarjeta por Payphone (RF-22)', () => {
       responseUrl: RESPUESTA_URL,
       clientTransactionId: res.body.data.client_transaction_id
     });
+    expect(cuerpo.reference).toMatch(new RegExp(`^Pedido #${pedido.id} · SaborHub · Restaurante\\d+$`));
     expect(cuerpo.cancellationUrl).toContain('cancelado=1');
     expect(await TransaccionPayphone.count()).toBe(1);
   });
@@ -129,6 +130,12 @@ describe('Pago con tarjeta por Payphone (RF-22)', () => {
 
     expect(res.status).toBe(200);
     expect(res.text).toContain('Pago aprobado');
+    expect(res.text).toContain('Sabor<span>Hub</span>');
+    expect(res.text).toContain('#F6F4F0');
+    expect(res.text).toContain('#1C1917');
+    expect(res.text).toContain('#C8431B');
+    expect(res.text).toContain('#B33814');
+    expect(res.text).not.toContain('Sabor Politécnico');
     expect(res.text).toContain(`saborpolitecnico://app/pedidos/${pedido.id}/pago`);
     expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ id: 98765, clientTxId: tx });
     const pago = await Pago.findOne({ where: { pedido_id: pedido.id } });
@@ -214,6 +221,8 @@ describe('Pago con tarjeta por Payphone (RF-22)', () => {
     expect(res.status).toBe(200);
     expect(res.headers['referrer-policy']).toBe('origin');
     const nonce = res.headers['content-security-policy'].match(/'nonce-([^']+)'/)[1];
+    expect(res.text).toContain('Sabor<span>Hub</span>');
+    expect(res.text).not.toContain('Sabor Politécnico');
     expect(res.text).toContain(`<script nonce="${nonce}">`);
     expect(res.text).toContain(`href="${destino}"`);
   });

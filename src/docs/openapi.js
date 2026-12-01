@@ -79,10 +79,10 @@ const pagina = (descripcion) => ({
 export const openapi = {
   openapi: '3.1.0',
   info: {
-    title: 'Sabor Politécnico API',
+    title: 'SaborHub API',
     version: '1.0.0',
     description: [
-      'API REST de Sabor Politécnico (logrod_backend): pedidos del restaurante universitario.',
+      'API REST de SaborHub (logrod_backend): plataforma de pedidos a restaurantes.',
       '',
       '**Formato**: JSON. Toda respuesta trae `success` (boolean) y casi siempre `message`; los datos van en `data`.',
       'Excepción: `POST /auth/login` y `POST /auth/biometrico` devuelven `token` y `user` en la raíz.',
@@ -1358,7 +1358,7 @@ export const openapi = {
         summary: 'Iniciar el pago con tarjeta por Payphone (RF-22)',
         description: [
           'Crea una TransaccionPayphone (client_tx_id "SP<pedido>-<12 hex>") y llama a Payphone POST /api/button/Prepare',
-          '(amount = amountWithoutTax = total en centavos, currency USD, storeId opcional, reference "Pedido #N · Sabor Politécnico",',
+          '(amount = amountWithoutTax = total en centavos, currency USD, storeId opcional, reference "Pedido #N · SaborHub · <restaurante>",',
           'responseUrl = PAYPHONE_RESPONSE_URL, cancellationUrl = la misma con clientTransactionId y cancelado=1).',
           'Devuelve la URL de la página intermedia /pagos/payphone/ir?u=<payWithCard>. Pedido del cliente, no cancelado y sin pago cerrado (solo un pago pendiente se puede reemplazar).'
         ].join(' '),

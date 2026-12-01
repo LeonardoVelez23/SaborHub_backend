@@ -95,8 +95,9 @@ export const crearPedidoRepository = (m) => {
     buscar: (id, alcance, { atributos } = {}) =>
       m.Pedido.findOne({ where: porId(id, filtroSucursal(alcance)), ...(atributos && { attributes: atributos }) }),
 
-    /** Pedido con su pago (o null), sin bloquear. */
-    buscarConPago: (id) => m.Pedido.findByPk(id, { include: { model: m.Pago, as: 'pago' } }),
+    /** Pedido con su pago (o null) y su restaurante, sin bloquear. */
+    buscarConPago: (id) =>
+      m.Pedido.findByPk(id, { include: [{ model: m.Pago, as: 'pago' }, sucursalConRestaurante()] }),
 
     /** SELECT ... FOR UPDATE: nadie más lo cambia hasta terminar `t`. */
     bloquear: (id, t, alcance) =>
