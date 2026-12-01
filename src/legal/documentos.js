@@ -32,7 +32,7 @@
  * titular de la plataforma, y un abogado debe revisar el texto antes de
  * publicar la app en las tiendas.
  */
-export const VERSION_LEGAL = '2026-12-01';
+export const VERSION_LEGAL = '2026-12-01.2';
 
 export const RESPONSABLE = {
   nombre: 'SaborHub, plataforma de pedidos a restaurantes',
@@ -191,6 +191,7 @@ const privacidad = {
         'Identificación y contacto: número de cédula, RUC o pasaporte; nombres; apellidos; correo electrónico; y teléfono (opcional).',
         'Cuenta: la contraseña, guardada con cifrado irreversible (nadie puede leerla, ni siquiera el personal), y la versión y la fecha en que aceptaste estos documentos.',
         'Foto de perfil: solo si decides subirla. Es opcional.',
+        'Ingreso con Google: si eliges registrarte o entrar con tu cuenta de Google, Google nos entrega tu nombre, tu correo y un identificador de tu cuenta de Google. No recibimos tu contraseña de Google ni accedemos a otros datos de esa cuenta.',
         'Carrito, pedidos y pagos: los productos y cantidades que dejas en tu carrito (para que no se pierdan al cerrar la aplicación o cambiar de teléfono); productos, cantidades, precios, fecha, hora, modalidad y estado de cada pedido; restaurante y sucursal de cada pedido; valor, método, estado y número de referencia de cada pago. En los pagos con tarjeta recibimos de Payphone solo el número de la transacción, el código de autorización, el monto y el resultado; nunca el número de la tarjeta, su fecha de vencimiento ni su código de seguridad.',
         'Seguridad: los códigos de un solo uso para recuperar o cambiar tu contraseña (guardados cifrados; vencen a los 15 minutos) y, si activas el ingreso con huella o rostro, una credencial del dispositivo (guardada cifrada), el nombre del tipo de teléfono y la fecha de su último uso.',
         'Datos técnicos: la dirección IP, la fecha y la hora de las solicitudes que la aplicación hace al servidor, que quedan en sus registros de funcionamiento.',
@@ -215,6 +216,7 @@ const privacidad = {
         'Llevar la contabilidad y cumplir las obligaciones tributarias de cada restaurante con los registros de pedidos y pagos. Base legal: el cumplimiento de una obligación legal (art. 7 num. 2).',
         'Avisarte por notificación cuando cambia el estado de tu pedido o de tu pago. Base legal: tu consentimiento, que das al permitir las notificaciones en tu teléfono y que puedes retirar cuando quieras desde Perfil o desde los ajustes del teléfono (arts. 7 num. 1 y 8).',
         'Detectar y corregir fallos de la aplicación con los reportes de fallos. Base legal: nuestro interés legítimo en que la aplicación funcione bien (art. 7 num. 8). Puedes desactivar el envío en Perfil → Privacidad y datos.',
+        'Permitirte entrar con tu cuenta de Google. Base legal: tu consentimiento, que das al elegir esa opción y que puedes retirar desvinculando Google en Perfil (arts. 7 num. 1 y 8).',
         'Mostrar tu foto de perfil y permitirte ingresar con huella o rostro. Base legal: tu consentimiento, que das al activar cada opción y que puedes retirar cuando quieras desde Perfil, sin dar explicaciones (arts. 7 num. 1 y 8). Retirarlo no afecta el uso de tu cuenta.',
         'Elaborar estadísticas de ventas de cada restaurante (por ejemplo, productos más vendidos o ingresos por día), siempre agregadas y sin identificar a nadie. Base legal: interés legítimo (art. 7 num. 8).',
         'Atender requerimientos de autoridades competentes. Base legal: una obligación legal o una orden judicial (art. 7 núms. 2 y 3).',
@@ -236,6 +238,7 @@ const privacidad = {
         'Encargados del tratamiento: empresas que nos prestan servicios y tratan los datos solo por nuestra cuenta y según nuestras instrucciones, sin usarlos para fines propios (LOPDP, art. 34): Railway (servidor de la aplicación), Supabase (base de datos, alojada en Estados Unidos), Brevo (envío de los correos con códigos, Unión Europea) y Google, mediante Firebase (envío de las notificaciones con Firebase Cloud Messaging, reportes de fallos con Crashlytics y configuración de la aplicación con Remote Config, Estados Unidos).',
         'Payphone procesa los pagos con tarjeta: recibe directamente en su página los datos de la tarjeta que escribes y, de nosotros, solo el monto y una referencia del pedido. Trata esos datos conforme a su propia política de privacidad.',
         'La aplicación descarga la tipografía de la interfaz desde los servidores de Google, que pueden registrar la dirección IP del teléfono.',
+        'Si entras con Google, Google actúa como proveedor de identidad: confirma quién eres y nos entrega los datos indicados en la sección 3, conforme a su propia política de privacidad. Firebase Authentication (Google) verifica ese ingreso por nuestra cuenta.',
         'Solo entregamos datos a autoridades cuando una ley o una orden judicial o administrativa competente lo exige. No cedemos ni vendemos tus datos a nadie más.'
       ]
     },
@@ -254,6 +257,7 @@ const privacidad = {
         'Carrito: hasta que haces el pedido, lo vacías o eliminas tu cuenta.',
         'Códigos para recuperar la contraseña: hasta que se usan o vencen (15 minutos).',
         'Credencial del ingreso con huella o rostro: hasta que lo desactivas, cambias tu contraseña o eliminas tu cuenta, o tras 30 días sin usarse.',
+        'Vínculo con Google: hasta que lo desvinculas o eliminas tu cuenta.',
         'Token de notificaciones: hasta que cierras sesión, desactivas las notificaciones, eliminas tu cuenta o Firebase indica que ya no es válido.',
         'Reportes de fallos: el tiempo que los conserva Firebase Crashlytics (90 días).',
         'Registros técnicos del servidor: el tiempo que los mantiene el proveedor del servidor para su funcionamiento y seguridad.'
