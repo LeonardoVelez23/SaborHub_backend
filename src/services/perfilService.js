@@ -25,12 +25,22 @@ export const tipoDeImagen = (bytes) => {
  * foto, y la foto opcional (JPEG, PNG o WebP, máx. 600 KB). Editar los
  * datos usa las reglas de clienteService.
  */
-export const crearPerfilService = ({ clientes, fotos }) => ({
+export const crearPerfilService = ({ clientes, fotos, identidades }) => ({
+  /**
+   * Con `clave_propia` (false si entró con Google o Apple y no fijó
+   * una) y los proveedores vinculados, para que la app sepa qué mostrar
+   * (RF-51, RN-33).
+   */
   obtener: async (clienteId) => {
     const cliente = await clientes.buscarConFoto(clienteId);
     if (!cliente) throw new ErrorNegocio('Cliente no encontrado', 404);
     const { foto, ...datos } = cliente.toJSON();
-    return { ...datos, foto_actualizada_en: foto?.updatedAt ?? null };
+    const vinculadas = (await identidades?.delCliente(clienteId)) ?? [];
+    return {
+      ...datos,
+      foto_actualizada_en: foto?.updatedAt ?? null,
+      proveedores_vinculados: vinculadas.map((i) => ({ proveedor: i.proveedor, correo: i.correo, vinculado_en: i.vinculado_en }))
+    };
   },
 
   /** `imagen` en base64; devuelve la fecha de la foto guardada. */

@@ -25,7 +25,7 @@ export const crearClienteRepository = (m) => ({
 
   bloquear: (id, t) => m.Cliente.findByPk(id, { lock: t.LOCK.UPDATE, transaction: t }),
 
-  crear: (datos) => sinDuplicados(() => m.Cliente.create(datos)),
+  crear: (datos, t) => sinDuplicados(() => m.Cliente.create(datos, t ? { transaction: t } : undefined)),
 
   actualizar: (cliente, datos, t) =>
     sinDuplicados(() => (t ? cliente.update(datos, { transaction: t }) : cliente.update(datos))),

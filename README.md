@@ -327,7 +327,7 @@ El backend corre en Railway y usa la base de datos de Supabase (Supabase solo gu
    - `CORS_ORIGIN`: dominio(s) del módulo de administración separados por coma (la app móvil no lo necesita).
    - Correo: `BREVO_API_KEY` o `SMTP_*`, y `EMAIL_FROM`.
    - Payphone: `PAYPHONE_TOKEN`, `PAYPHONE_STORE_ID` y `PAYPHONE_RESPONSE_URL=https://<dominio-railway>/pagos/payphone/retorno`.
-   - Notificaciones push: `FIREBASE_SERVICE_ACCOUNT` con el JSON de la cuenta de servicio de Firebase (en una línea o en base64: `base64 -w0 cuenta.json`). Sin ella no se envían notificaciones y todo lo demás funciona.
+   - Firebase: `FIREBASE_SERVICE_ACCOUNT` con el JSON de la cuenta de servicio de Firebase (en una línea o en base64: `base64 -w0 cuenta.json`). La usan las notificaciones push y la verificación del ingreso con Google o Apple (`/auth/social*`). Sin ella no se envían notificaciones, las rutas sociales responden 503 `social_no_disponible` y todo lo demás funciona.
    - `PORT` no se configura: lo pone Railway.
 3. **Settings → Networking → Generate Domain**: da `https://<nombre>.up.railway.app`.
 4. Las migraciones no corren al desplegar: se aplican a Supabase desde el PC con `npx sequelize-cli db:migrate` (el `.env` apunta a Supabase).

@@ -8,8 +8,10 @@
  *   formados (hay que borrarlos). Lanza si el envío entero falla.
  *
  * `firebase-admin` se carga e inicializa la primera vez que se envía, así
- * el arranque no depende de Firebase.
+ * el arranque no depende de Firebase. Recibe la app compartida
+ * (`firebase/admin.js`) o, si no, la crea desde `cuentaServicio`.
  */
+import { crearFirebaseAdmin, leerCuentaServicio } from '../firebase/admin.js';
 
 /** Errores de FCM que significan que el token ya no sirve (RN-29). */
 export const ERRORES_TOKEN_INVALIDO = [
@@ -17,49 +19,25 @@ export const ERRORES_TOKEN_INVALIDO = [
   'messaging/invalid-registration-token'
 ];
 
-const NOMBRE_APP = 'saborhub-notificaciones';
+/** Se mantiene aquí por compatibilidad: la lectura vive en firebase/admin.js. */
+export { leerCuentaServicio };
 
-/**
- * Lee la cuenta de servicio de `FIREBASE_SERVICE_ACCOUNT`: el JSON tal
- * cual o codificado en base64. Devuelve null si falta o no es válida.
- */
-export const leerCuentaServicio = (valor, registro = console) => {
-  const texto = typeof valor === 'string' ? valor.trim() : '';
-  if (!texto) return null;
-  try {
-    const json = texto.startsWith('{') ? texto : Buffer.from(texto, 'base64').toString('utf8');
-    const cuenta = JSON.parse(json);
-    if (!cuenta.project_id || !cuenta.client_email || !cuenta.private_key) {
-      throw new Error('faltan project_id, client_email o private_key');
-    }
-    // Algunas consolas guardan los saltos de línea de la clave como "\n".
-    return { ...cuenta, private_key: cuenta.private_key.replace(/\\n/g, '\n') };
-  } catch (error) {
-    registro.warn(`[FCM] FIREBASE_SERVICE_ACCOUNT no es válida; notificaciones desactivadas: ${error.message}`);
-    return null;
-  }
-};
-
-export const crearEnviadorFcm = ({ cuentaServicio, registro = console } = {}) => {
-  const cuenta = leerCuentaServicio(cuentaServicio, registro);
+export const crearEnviadorFcm = ({ firebase, cuentaServicio, registro = console } = {}) => {
+  const admin = firebase ?? crearFirebaseAdmin({ cuentaServicio, registro });
   let mensajeria = null;
 
   const obtenerMensajeria = async () => {
     if (mensajeria) return mensajeria;
-    const { initializeApp, cert, getApps } = await import('firebase-admin/app');
     const { getMessaging } = await import('firebase-admin/messaging');
-    const app =
-      getApps().find((a) => a.name === NOMBRE_APP) ??
-      initializeApp({ credential: cert(cuenta), projectId: cuenta.project_id }, NOMBRE_APP);
-    mensajeria = getMessaging(app);
+    mensajeria = getMessaging(await admin.app());
     return mensajeria;
   };
 
   return {
-    configurado: () => cuenta !== null,
+    configurado: () => admin.configurado(),
 
     enviar: async ({ tokens, titulo, cuerpo, datos }) => {
-      if (!cuenta) return { enviados: 0, invalidos: [] };
+      if (!admin.configurado()) return { enviados: 0, invalidos: [] };
       const respuesta = await (await obtenerMensajeria()).sendEachForMulticast({
         tokens,
         notification: { title: titulo, body: cuerpo },

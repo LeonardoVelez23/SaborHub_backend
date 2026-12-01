@@ -259,8 +259,20 @@ export const openapi = {
           legal_version: { type: ['string', 'null'] },
           legal_aceptado_en: { type: ['string', 'null'], format: 'date-time' },
           eliminado_en: { type: ['string', 'null'], format: 'date-time' },
+          clave_propia: {
+            type: 'boolean',
+            description: 'false si la cuenta se creó con Google o Apple y aún no fijó una contraseña (RN-33).'
+          },
           createdAt: { type: 'string', format: 'date-time' },
           updatedAt: { type: 'string', format: 'date-time' }
+        }
+      },
+      ProveedorVinculado: {
+        type: 'object',
+        properties: {
+          proveedor: { enum: ['google', 'apple'] },
+          correo: { type: ['string', 'null'] },
+          vinculado_en: { type: 'string', format: 'date-time' }
         }
       },
       Empleado: {
@@ -533,6 +545,103 @@ export const openapi = {
           ...ok('Credencial creada', { type: 'object', properties: { credencial: { type: 'string' } } }, '201'),
           ...E401,
           ...E403
+        }
+      }
+    },
+    '/auth/social': {
+      post: {
+        tags: ['Autenticación'],
+        summary: 'Entrar con Google o Apple (RF-49, RN-32)',
+        description: [
+          'Solo clientes. La app entra en Firebase Authentication con el proveedor y envía el token de ID, que se verifica con firebase-admin',
+          '(firma, proyecto, vencimiento y no revocado). La cuenta se identifica por (proveedor, uid), nunca solo por el correo.',
+          'Si la identidad no está vinculada: 409 `vincular_cuenta` con `data {correo}` cuando el correo verificado ya es de un cliente',
+          '(→ POST /auth/social/vincular), o 409 `completar_registro` con `data {nombres, apellidos, correo}` sacados del token (→ POST /auth/social/registro).',
+          'Sin Firebase configurado: 503 `social_no_disponible`. Límite: el de /auth/login (10 / 15 min).'
+        ].join(' '),
+        ...cuerpo({ type: 'object', required: ['id_token'], properties: { id_token: { type: 'string' } } }),
+        responses: {
+          200: { description: 'Sesión iniciada (JWT de cliente)', content: json(ref('Sesion')) },
+          ...error('400', 'Falta id_token, o el proveedor no es Google ni Apple (`proveedor_no_soportado`)'),
+          ...error('401', 'Token inválido, vencido, revocado o de otro proyecto (`token_social_invalido`)'),
+          ...error('409', '`vincular_cuenta` o `completar_registro` (ver la descripción)'),
+          ...E429,
+          ...error('503', 'Ingreso con Google o Apple no disponible (`social_no_disponible`)')
+        }
+      }
+    },
+    '/auth/social/registro': {
+      post: {
+        tags: ['Autenticación'],
+        summary: 'Completar el registro con Google o Apple (RF-50, CA-47)',
+        description: [
+          'Vuelve a verificar el token. El correo es el del proveedor (verificado; con Apple puede ser la dirección de reenvío).',
+          'Mismas reglas que POST /clientes: identificación y correo únicos, acepta_terminos y la version_legal vigente.',
+          'La cuenta queda sin contraseña propia (`clave_propia: false`): puede fijar una con la recuperación por código (RF-05).'
+        ].join(' '),
+        ...cuerpo({
+          type: 'object',
+          required: ['id_token', 'identificacion', 'nombres', 'apellidos', 'acepta_terminos', 'version_legal'],
+          properties: {
+            id_token: { type: 'string' },
+            identificacion: { type: 'string', maxLength: 20 },
+            nombres: { type: 'string', maxLength: 100 },
+            apellidos: { type: 'string', maxLength: 100 },
+            telefono: { type: ['string', 'null'], maxLength: 20 },
+            acepta_terminos: { const: true },
+            version_legal: { type: 'string', description: 'La de GET /legal' }
+          }
+        }),
+        responses: {
+          201: { description: 'Cuenta creada y sesión iniciada', content: json(ref('Sesion')) },
+          ...error('400', 'Datos inválidos, términos sin aceptar o desactualizados, correo no verificado, o identificación/correo ya registrados'),
+          ...error('401', 'Token inválido (`token_social_invalido`)'),
+          ...error('409', '`identidad_registrada` (ya tiene cuenta: usar POST /auth/social) o `vincular_cuenta`'),
+          ...E429,
+          ...error('503', '`social_no_disponible`')
+        }
+      }
+    },
+    '/auth/social/vincular': {
+      post: {
+        tags: ['Autenticación'],
+        summary: 'Vincular Google o Apple a la cuenta del mismo correo (RF-51, CA-48)',
+        description:
+          'Busca el cliente por el correo verificado del token y exige su contraseña. Después puede entrar de las dos formas.',
+        ...cuerpo({
+          type: 'object',
+          required: ['id_token', 'contrasenia'],
+          properties: { id_token: { type: 'string' }, contrasenia: { type: 'string' } }
+        }),
+        responses: {
+          200: { description: 'Vinculada y sesión iniciada', content: json(ref('Sesion')) },
+          ...E400,
+          ...error('401', '"Credenciales inválidas" (contraseña errónea o sin cuenta con ese correo) o `token_social_invalido`'),
+          ...error('409', '`identidad_registrada` (vinculada a otro cliente) o `proveedor_ya_vinculado` (la cuenta ya tiene otra de ese proveedor)'),
+          ...E429,
+          ...error('503', '`social_no_disponible`')
+        }
+      }
+    },
+    '/auth/social/{proveedor}': {
+      delete: {
+        tags: ['Autenticación'],
+        summary: 'Desvincular Google o Apple (RF-51, RN-33)',
+        description: [
+          'Con contraseña propia basta la sesión. Sin ella (`clave_propia: false`) exige `id_token` de una identidad del mismo cliente',
+          'emitido hace menos de 5 minutos (volver a entrar con el proveedor; si no, 401 `reautenticacion_requerida`) y no deja quitar el',
+          'último medio de ingreso (400 `ultimo_medio_ingreso`). Devuelve los proveedores que quedan.'
+        ].join(' '),
+        ...protegido(['cliente']),
+        parameters: [{ name: 'proveedor', in: 'path', required: true, schema: { enum: ['google', 'apple'] } }],
+        ...cuerpo({ type: 'object', properties: { id_token: { type: 'string' } } }, false),
+        responses: {
+          ...ok('Desvinculada', { type: 'object', properties: { proveedores: lista({ enum: ['google', 'apple'] }) } }),
+          ...error('400', 'Proveedor no válido (`proveedor_no_soportado`) o último medio de ingreso (`ultimo_medio_ingreso`)'),
+          ...error('401', 'Sin sesión, o `reautenticacion_requerida`'),
+          ...E403,
+          ...error('404', 'No tiene ese proveedor vinculado'),
+          ...error('503', '`social_no_disponible` (solo si hace falta verificar el token)')
         }
       }
     },
@@ -1319,7 +1428,16 @@ export const openapi = {
         ...protegido(['cliente']),
         responses: {
           ...ok('Perfil', {
-            allOf: [ref('Cliente'), { type: 'object', properties: { foto_actualizada_en: { type: ['string', 'null'], format: 'date-time' } } }]
+            allOf: [
+              ref('Cliente'),
+              {
+                type: 'object',
+                properties: {
+                  foto_actualizada_en: { type: ['string', 'null'], format: 'date-time' },
+                  proveedores_vinculados: lista(ref('ProveedorVinculado'))
+                }
+              }
+            ]
           }),
           ...E401,
           ...E403
@@ -1463,6 +1581,7 @@ export const openapi = {
               carrito: lista({ type: 'object', description: 'producto (nombre), cantidad, agregado_en' }),
               restaurantes: lista({ type: 'object', description: 'restaurante, estado, origen, version_legal, afiliado_en (con quién compartió sus datos)' }),
               notificaciones: lista({ type: 'object', description: 'plataforma, token (FCM), ultimo_registro: teléfonos que reciben notificaciones push' }),
+              proveedores_vinculados: lista(ref('ProveedorVinculado')),
               aceptacion_legal: { type: ['object', 'null'], description: 'version, aceptado_en' },
               pedidos: lista({ type: 'object', description: 'id, fecha, hora, modalidad, estado, valor_total, productos[], pago' })
             }
@@ -1477,13 +1596,18 @@ export const openapi = {
         tags: ['App del cliente'],
         summary: 'Eliminar mi cuenta (LOPDP art. 15)',
         description: [
-          'Confirma con la contraseña. No se permite con pedidos en curso (no entregados ni cancelados).',
-          'Borra foto, carrito y credenciales biométricas; reemplaza identificacion por "ELIMINADO-<id>", nombres "Cliente", apellidos "eliminado",',
+          'Confirma con la contraseña o, en una cuenta sin contraseña propia (creada con Google o Apple), con `id_token` de menos de 5 minutos (RN-33; si no, 401 `reautenticacion_requerida`).',
+          'No se permite con pedidos en curso (no entregados ni cancelados).',
+          'Borra foto, carrito, credenciales biométricas, dispositivos y proveedores vinculados (RN-34); reemplaza identificacion por "ELIMINADO-<id>", nombres "Cliente", apellidos "eliminado",',
           'correo "eliminado-<id>@eliminado.invalid", telefono null, contraseña aleatoria, datos legales null y marca eliminado_en.',
           'La fila se conserva (los pedidos y pagos la referencian, anónimos). Las sesiones abiertas dejan de valer.'
         ].join(' '),
         ...protegido(['cliente']),
-        ...cuerpo({ type: 'object', required: ['contrasenia'], properties: { contrasenia: { type: 'string' } } }),
+        ...cuerpo({
+          type: 'object',
+          description: 'contrasenia, o id_token si la cuenta no tiene contraseña propia.',
+          properties: { contrasenia: { type: 'string' }, id_token: { type: 'string' } }
+        }),
         responses: { ...ok('Cuenta eliminada', undefined), ...E400, ...E401, ...E403, ...E404 }
       }
     },

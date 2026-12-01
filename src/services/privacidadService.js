@@ -11,8 +11,10 @@ export const crearPrivacidadService = ({
   privacidad,
   afiliaciones,
   dispositivos,
+  identidades,
   contrasenias,
   transacciones,
+  confirmarSinContrasenia,
   ahora = () => new Date()
 }) => ({
   /** Todos sus datos en un formato descargable (acceso y portabilidad). */
@@ -26,6 +28,7 @@ export const crearPrivacidadService = ({
     const pedidos = await privacidad.pedidos(cliente.id);
     const restaurantes = await afiliaciones.delCliente(cliente.id);
     const telefonos = await dispositivos.delCliente(cliente.id);
+    const proveedores = (await identidades?.delCliente(cliente.id)) ?? [];
 
     return {
       generado_en: ahora().toISOString(),
@@ -55,6 +58,12 @@ export const crearPrivacidadService = ({
         plataforma: d.plataforma,
         token: d.token,
         ultimo_registro: d.ultimo_registro
+      })),
+      // Cuentas de Google o Apple con las que puede entrar (RF-51).
+      proveedores_vinculados: proveedores.map((i) => ({
+        proveedor: i.proveedor,
+        correo: i.correo,
+        vinculado_en: i.vinculado_en
       })),
       carrito: carrito.map((item) => ({
         producto: item.producto?.nombre ?? null,
@@ -91,19 +100,26 @@ export const crearPrivacidadService = ({
   },
 
   /**
-   * Elimina la cuenta confirmando con la contraseña. Se reemplazan los datos
-   * personales (la fila se conserva: los pedidos y pagos la referencian y
-   * quedan anónimos por contabilidad). Cambiar la contraseña revoca además
-   * el ingreso con huella (hook del modelo).
+   * Elimina la cuenta confirmando con la contraseña o, si la cuenta se creó
+   * con Google o Apple y no tiene contraseña propia, volviendo a entrar con
+   * el proveedor (`idToken` de menos de 5 minutos, RN-33). Se reemplazan los
+   * datos personales (la fila se conserva: los pedidos y pagos la
+   * referencian y quedan anónimos por contabilidad). Cambiar la contraseña
+   * revoca además el ingreso con huella (hook del modelo).
    */
-  eliminarCuenta: async (clienteId, contrasenia) => {
-    if (typeof contrasenia !== 'string' || !contrasenia) {
+  eliminarCuenta: async (clienteId, contrasenia, { idToken } = {}) => {
+    const conContrasenia = typeof contrasenia === 'string' && contrasenia !== '';
+    if (!conContrasenia && !idToken) {
       throw new ErrorNegocio('Ingresa tu contraseña para confirmar');
     }
     await transacciones.ejecutar(async (t) => {
       const cliente = await clientes.bloquear(clienteId, t);
       if (!cliente || cliente.eliminado_en) throw noEncontrado();
-      if (!(await contrasenias.comparar(contrasenia, cliente.contrasenia))) {
+      if (cliente.clave_propia === false) {
+        await confirmarSinContrasenia(cliente.id, idToken, t);
+      } else if (!conContrasenia) {
+        throw new ErrorNegocio('Ingresa tu contraseña para confirmar');
+      } else if (!(await contrasenias.comparar(contrasenia, cliente.contrasenia))) {
         throw new ErrorNegocio('La contraseña no es correcta');
       }
       if ((await privacidad.contarPedidosAbiertos(cliente.id, ESTADOS_FINALES, t)) > 0) {
@@ -117,6 +133,8 @@ export const crearPrivacidadService = ({
       await afiliaciones.eliminarDelCliente(cliente.id, t);
       // Ningún teléfono sigue recibiendo sus notificaciones (RF-47).
       await dispositivos.eliminarDelCliente(cliente.id, t);
+      // Un ingreso posterior con el mismo Google o Apple empieza de cero (RN-34).
+      await identidades?.eliminarDelCliente(cliente.id, t);
       await clientes.actualizar(
         cliente,
         {

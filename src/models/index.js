@@ -10,6 +10,7 @@ import FotoPerfil from './FotoPerfil.js';
 import TransaccionPayphone from './TransaccionPayphone.js';
 import CredencialBiometrica from './CredencialBiometrica.js';
 import Dispositivo from './Dispositivo.js';
+import IdentidadExterna from './IdentidadExterna.js';
 import CarritoItem from './CarritoItem.js';
 import Restaurante from './Restaurante.js';
 import Sucursal from './Sucursal.js';
@@ -102,11 +103,24 @@ CarritoItem.belongsTo(Producto, { foreignKey: 'producto_id', as: 'producto' });
 Cliente.hasMany(Dispositivo, { foreignKey: 'cliente_id', as: 'dispositivos', onDelete: 'CASCADE' });
 Dispositivo.belongsTo(Cliente, { foreignKey: 'cliente_id', as: 'cliente' });
 
+// Cliente <-> IdentidadExterna (ingreso con Google o Apple, RF-49 a RF-51)
+Cliente.hasMany(IdentidadExterna, { foreignKey: 'cliente_id', as: 'identidades', onDelete: 'CASCADE' });
+IdentidadExterna.belongsTo(Cliente, { foreignKey: 'cliente_id', as: 'cliente' });
+
 // Cliente <-> Restaurante: afiliación por restaurante (DERCAS 12, RF-43)
 Cliente.hasMany(ClienteRestaurante, { foreignKey: 'cliente_id', as: 'afiliaciones', onDelete: 'CASCADE' });
 ClienteRestaurante.belongsTo(Cliente, { foreignKey: 'cliente_id', as: 'cliente' });
 Restaurante.hasMany(ClienteRestaurante, { foreignKey: 'restaurante_id', as: 'afiliaciones' });
 ClienteRestaurante.belongsTo(Restaurante, { foreignKey: 'restaurante_id', as: 'restaurante' });
+
+// Fijar una contraseña (con el código del correo, RF-05) la vuelve propia
+// en una cuenta creada con Google o Apple (RN-33). El registro social la
+// crea en false; aquí solo se cambia si la actualización no la indica.
+Cliente.addHook('beforeUpdate', (cliente) => {
+  if (cliente.changed('contrasenia') && !cliente.changed('clave_propia')) {
+    cliente.clave_propia = true;
+  }
+});
 
 // Al cambiar la contraseña (también al restablecerla o eliminar la cuenta)
 // se revoca el ingreso con huella en todos los dispositivos.
@@ -133,6 +147,7 @@ export {
   TransaccionPayphone,
   CredencialBiometrica,
   Dispositivo,
+  IdentidadExterna,
   CarritoItem,
   Restaurante,
   Sucursal,

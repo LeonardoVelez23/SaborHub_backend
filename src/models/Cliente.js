@@ -91,6 +91,13 @@ Cliente.init({
     allowNull: false,
     defaultValue: false
   },
+  // False si la cuenta se creó con Google o Apple y aún no fijó una
+  // contraseña (RN-33). Pasa a true al fijarla (hook en models/index.js).
+  clave_propia: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: true
+  },
   // Intentos fallidos con el OTP vigente (máximo OTP_MAX_ATTEMPTS).
   reset_password_attempts: {
     type: DataTypes.INTEGER,

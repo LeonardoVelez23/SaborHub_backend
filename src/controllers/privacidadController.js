@@ -13,7 +13,7 @@ export const getMisDatos = async (req, res, next) => {
 
 export const eliminarMiCuenta = async (req, res, next) => {
   try {
-    await privacidadService.eliminarCuenta(req.user.id, req.body?.contrasenia);
+    await privacidadService.eliminarCuenta(req.user.id, req.body?.contrasenia, { idToken: req.body?.id_token });
     res.status(200).json({ success: true, message: 'Tu cuenta y tus datos personales se eliminaron' });
   } catch (error) {
     next(error);

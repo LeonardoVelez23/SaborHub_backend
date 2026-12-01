@@ -21,9 +21,13 @@ import { crearRestauranteRepository } from './repositories/restauranteRepository
 import { crearAfiliacionRepository } from './repositories/afiliacionRepository.js';
 import { crearMesaRepository } from './repositories/mesaRepository.js';
 import { crearDispositivoRepository } from './repositories/dispositivoRepository.js';
+import { crearIdentidadRepository } from './repositories/identidadRepository.js';
 import { crearDispositivoService } from './services/dispositivoService.js';
 import { crearNotificacionService } from './services/notificacionService.js';
 import { crearEnviadorFcm } from './services/push/enviadorFcm.js';
+import { crearFirebaseAdmin } from './services/firebase/admin.js';
+import { crearVerificadorIdentidad } from './services/firebase/verificadorIdentidad.js';
+import { crearSocialService } from './services/socialService.js';
 import { crearMesaService } from './services/mesaService.js';
 import { crearAfiliacionService } from './services/afiliacionService.js';
 import { crearRestauranteService, crearSucursalService } from './services/restauranteService.js';
@@ -76,7 +80,8 @@ const repositorios = {
   restaurantes: crearRestauranteRepository(modelos),
   afiliaciones: crearAfiliacionRepository(modelos),
   mesas: crearMesaRepository(modelos),
-  dispositivos: crearDispositivoRepository(modelos)
+  dispositivos: crearDispositivoRepository(modelos),
+  identidades: crearIdentidadRepository(modelos)
 };
 
 const contrasenias = crearContrasenias(bcrypt);
@@ -87,10 +92,23 @@ const otps = otpService;
 /** Cambiar de pasarela = cambiar esta línea (contrato en pasarelas/pasarelaPago.js). */
 const pasarela = crearPasarelaPayphone(config.payphone);
 
+/** Una sola app de firebase-admin para FCM y la verificación del ingreso social. */
+const firebase = crearFirebaseAdmin({ cuentaServicio: config.firebaseServiceAccount });
+
 /** Notificaciones push del pedido y del pago (RF-46, RN-29). */
 export const notificacionService = crearNotificacionService({
   dispositivos: repositorios.dispositivos,
-  enviador: crearEnviadorFcm({ cuentaServicio: config.firebaseServiceAccount })
+  enviador: crearEnviadorFcm({ firebase })
+});
+
+/** Ingreso con Google o Apple (RF-49 a RF-51, RN-32 a RN-34). */
+export const socialService = crearSocialService({
+  ...repositorios,
+  verificador: crearVerificadorIdentidad({ firebase }),
+  contrasenias,
+  transacciones,
+  emitirToken,
+  versionLegal: VERSION_LEGAL
 });
 
 /** Teléfonos que reciben las notificaciones (RF-47). */
@@ -141,7 +159,13 @@ export const empleadoService = crearEmpleadoService({ ...repositorios, otps, con
 
 export const perfilService = crearPerfilService(repositorios);
 
-export const privacidadService = crearPrivacidadService({ ...repositorios, contrasenias, transacciones });
+export const privacidadService = crearPrivacidadService({
+  ...repositorios,
+  contrasenias,
+  transacciones,
+  // Cuenta sin contraseña propia: se confirma volviendo a entrar con el proveedor (RN-33).
+  confirmarSinContrasenia: socialService.confirmarReciente
+});
 
 export const sesionService = crearSesionService({ cuentas: repositorios.cuentas, rolDeCargo, nivelDeCargo });
 
