@@ -32,14 +32,13 @@
  * titular de la plataforma, y un abogado debe revisar el texto antes de
  * publicar la app en las tiendas.
  */
-export const VERSION_LEGAL = '2026-11-24';
+export const VERSION_LEGAL = '2026-11-24.2';
 
 export const RESPONSABLE = {
   nombre: 'SaborHub, plataforma de pedidos a restaurantes',
-  razonSocial: '[Razón social o nombre del titular, y número de RUC]',
-  direccion: '[Dirección del domicilio legal]',
-  telefono: '[Teléfono de contacto]',
-  correo: '[Correo de contacto para protección de datos]'
+  razonSocial: 'Leonardo Fabián Vélez Bravo (cédula 1315126993)',
+  direccion: 'Ecuador',
+  correo: 'leonardovelez981@gmail.com'
 };
 
 const terminos = {
@@ -50,7 +49,7 @@ const terminos = {
     {
       titulo: '1. Quiénes somos y qué regulan estos términos',
       parrafos: [
-        `La aplicación móvil y los servicios digitales de ${RESPONSABLE.nombre} (en adelante, "la plataforma") los presta ${RESPONSABLE.razonSocial}, con domicilio en ${RESPONSABLE.direccion}, teléfono ${RESPONSABLE.telefono} y correo ${RESPONSABLE.correo}.`,
+        `La aplicación móvil y los servicios digitales de ${RESPONSABLE.nombre} (en adelante, "la plataforma") los presta ${RESPONSABLE.razonSocial}, con domicilio en ${RESPONSABLE.direccion} y correo de contacto ${RESPONSABLE.correo}.`,
         'SaborHub es una plataforma que reúne a varios restaurantes (en adelante, "los restaurantes"), cada uno con una o más sucursales. Con una sola cuenta puedes ver el menú de cualquiera de ellos, hacer pedidos, seguir su estado y pagarlos. SaborHub intermedia entre tú y el restaurante: el restaurante vende, prepara y entrega los productos en su local, para que los retires o los consumas ahí. La plataforma no hace entregas a domicilio.',
         'Estos términos regulan la relación entre la plataforma y la persona que crea una cuenta (en adelante, "el cliente"). Los aceptas una sola vez, al registrarte, y valen para todos los restaurantes de la plataforma. Son un contrato de adhesión: en caso de duda, se interpretan a favor del cliente, conforme a la Ley Orgánica de Defensa del Consumidor (LODC).',
         'Nada de lo que dicen limita los derechos que la LODC y las demás leyes del Ecuador reconocen al consumidor; cualquier estipulación en contrario no tiene efecto (LODC, art. 43).'
@@ -159,7 +158,7 @@ const terminos = {
     {
       titulo: '15. Contacto',
       parrafos: [
-        `${RESPONSABLE.razonSocial}. Dirección: ${RESPONSABLE.direccion}. Teléfono: ${RESPONSABLE.telefono}. Correo: ${RESPONSABLE.correo}.`
+        `${RESPONSABLE.razonSocial}. Domicilio: ${RESPONSABLE.direccion}. Correo: ${RESPONSABLE.correo}.`
       ]
     }
   ]
@@ -182,7 +181,7 @@ const privacidad = {
       parrafos: [
         `${RESPONSABLE.razonSocial}, que opera ${RESPONSABLE.nombre}, es el responsable del tratamiento de tus datos: decide para qué y cómo se tratan (LOPDP, art. 4).`,
         'Los restaurantes no son responsables de tu cuenta: cada uno recibe, solo cuando le haces un pedido, los datos necesarios para atenderlo (ver la sección 7).',
-        `Domicilio: ${RESPONSABLE.direccion}. Teléfono: ${RESPONSABLE.telefono}. Correo: ${RESPONSABLE.correo}.`
+        `Domicilio: ${RESPONSABLE.direccion}. Correo: ${RESPONSABLE.correo}.`
       ]
     },
     {
