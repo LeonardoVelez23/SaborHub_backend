@@ -132,3 +132,57 @@ describe('Catálogo (RF-09 a RF-11, RN-17) sin base de datos', () => {
     ).rejects.toThrow('categoría indicada no existe');
   });
 });
+
+describe('Eliminar producto y su foto en el almacén', () => {
+  const URL_FOTO = 'https://cdn.test/storage/v1/object/public/productos/restaurante_1/sucursal_1/producto_5-1700000000000.jpg';
+  const RUTA = 'restaurante_1/sucursal_1/producto_5-1700000000000.jpg';
+
+  const armarConAlmacen = ({ imagen_url = URL_FOTO, configurado = true, borrarError = null } = {}) => {
+    const base = armar();
+    const filas = [{ id: 5, sucursal_id: 1, imagen_url }];
+    const productos = {
+      buscar: async (id, alcance) => filas.find((f) => f.id === Number(id) && enAlcance(f.sucursal_id, alcance)) ?? null,
+      eliminar: async (fila) => filas.splice(filas.indexOf(fila), 1)
+    };
+    const llamadas = [];
+    const almacen = {
+      configurado: () => configurado,
+      borrar: async (ruta) => {
+        llamadas.push(ruta);
+        if (borrarError) throw borrarError;
+      }
+    };
+    const errores = [];
+    const registro = { error: (...a) => errores.push(a) };
+    const productoService = crearProductoService({ ...base, productos, almacen, registro });
+    return { productoService, llamadas, errores, filas };
+  };
+
+  it('borra la foto del almacén después de eliminar el producto', async () => {
+    const { productoService, llamadas, filas } = armarConAlmacen();
+    await productoService.eliminar(5, CAJERO);
+    expect(filas).toHaveLength(0);
+    expect(llamadas).toEqual([RUTA]);
+  });
+
+  it('sin foto no llama al almacén', async () => {
+    const { productoService, llamadas } = armarConAlmacen({ imagen_url: null });
+    await productoService.eliminar(5, CAJERO);
+    expect(llamadas).toEqual([]);
+  });
+
+  it('si el almacén falla, el producto se elimina igual y el error se registra', async () => {
+    const { productoService, llamadas, errores, filas } = armarConAlmacen({ borrarError: new Error('caído') });
+    await expect(productoService.eliminar(5, CAJERO)).resolves.toBeUndefined();
+    expect(filas).toHaveLength(0);
+    expect(llamadas).toEqual([RUTA]);
+    expect(errores).toHaveLength(1);
+  });
+
+  it('sin almacén configurado no llama', async () => {
+    const { productoService, llamadas, filas } = armarConAlmacen({ configurado: false });
+    await productoService.eliminar(5, CAJERO);
+    expect(filas).toHaveLength(0);
+    expect(llamadas).toEqual([]);
+  });
+});

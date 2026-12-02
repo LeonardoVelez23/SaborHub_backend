@@ -1,4 +1,8 @@
-# Logrod Backend
+# SaborHub — Backend (API)
+
+**Una plataforma de pedidos anticipados multi-restaurante para retiro y consumo en el local, que integra la operación del restaurante (mesas, cocina y caja).**
+
+Este repo es la **API** (Express + Sequelize) que usan la app móvil y el panel web del personal.
 
 Backend API del proyecto Logrod, construida con Express.js y preparada para servir como punto de entrada principal de la aplicación.
 

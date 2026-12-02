@@ -167,6 +167,7 @@ export const pagoService = crearPagoService({
 const almacenImagenes = crearAlmacenSupabase(config.supabaseStorage);
 
 export const productoService = crearProductoService({
+  almacen: almacenImagenes,
   productos: repositorios.productos,
   categorias: repositorios.categorias,
   sucursales: repositorios.sucursales,

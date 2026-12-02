@@ -3,6 +3,7 @@ import { RegistroDuplicado } from '../errors/RegistroDuplicado.js';
 import { SIN_FILTRO, alcanceDe, sucursalParaEscribir } from './alcance.js';
 import { idOpcional } from './categoriaService.js';
 import { SIN_AVISOS } from './avisoCatalogoService.js';
+import { extraerRutaDeUrl } from './almacen/almacenImagenes.js';
 
 export const ESTADOS_PRODUCTO = ['disponible', 'no disponible'];
 
@@ -55,7 +56,25 @@ const unico = async (operacion) => {
 const noEncontrado = () => new ErrorNegocio('Producto no encontrado', 404);
 
 /** Productos del menú (RF-10 a RF-12). */
-export const crearProductoService = ({ productos, categorias, sucursales, avisos = SIN_AVISOS }) => {
+export const crearProductoService = ({
+  productos,
+  categorias,
+  sucursales,
+  avisos = SIN_AVISOS,
+  almacen = null,
+  registro = console
+}) => {
+  /** Borra la foto del almacén sin impedir la operación: solo se registra el fallo. */
+  const borrarFoto = async (imagenUrl) => {
+    if (!imagenUrl || !almacen?.configurado()) return;
+    try {
+      const ruta = extraerRutaDeUrl(imagenUrl, almacen);
+      if (ruta) await almacen.borrar(ruta);
+    } catch (error) {
+      registro.error('[AlmacenImagenes] No se pudo borrar la foto del producto eliminado:', error?.message ?? error);
+    }
+  };
+
   /** La categoría existe y es de la misma sucursal que el producto. */
   const categoriaDeSucursal = async (id, sucursalId) => {
     const categoria = await categorias.buscar(id, SIN_FILTRO);
@@ -126,7 +145,9 @@ export const crearProductoService = ({ productos, categorias, sucursales, avisos
     eliminar: async (id, usuario) => {
       const producto = await productos.buscar(id, alcanceDe(usuario));
       if (!producto) throw noEncontrado();
+      const imagenUrl = producto.imagen_url;
       await productos.eliminar(producto);
+      await borrarFoto(imagenUrl);
       avisos.sucursal(producto.sucursal_id);
     }
   };
