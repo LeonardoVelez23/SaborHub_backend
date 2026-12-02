@@ -33,17 +33,19 @@ export const crearSuperadminService = ({ empleados, contrasenias }) => {
 
   /**
    * Deja a ese correo como superadmin. Si hay otro superadmin, no toca a
-   * nadie salvo con `unico`: entonces los otros pasan al cargo `admin` sin
-   * restaurante ni sucursal (no se borran ni ven datos). Primero se escribe
+   * nadie salvo con `unico` (los otros pasan al cargo `admin` sin
+   * restaurante ni sucursal: no se borran ni ven datos) o `adicional` (se
+   * suma uno más; para otra cuenta de la misma dueña). Primero se escribe
    * el nuevo, luego se desplaza a los otros: un fallo a medias deja dos
    * superadmins, nunca ninguno.
-   * @param {{ correo: string, unico?: boolean, datos?: object }} peticion `datos` solo si el empleado no existe.
+   * @param {{ correo: string, unico?: boolean, adicional?: boolean, datos?: object }} peticion `datos` solo si el empleado no existe.
    */
-  asignar: async ({ correo, unico = false, datos }) => {
+  asignar: async ({ correo, unico = false, adicional = false, datos }) => {
+    if (unico && adicional) throw new ErrorNegocio('Usa --unico o --adicional, no los dos');
     const plan = await servicio.planificar(correo);
-    if (plan.otros.length && !unico) {
+    if (plan.otros.length && !unico && !adicional) {
       throw new ErrorNegocio(
-        `Ya hay otro superadmin (${plan.otros.map((e) => e.correo_electronico).join(', ')}). Usa --unico para desplazarlo al cargo ${CARGO_DESPLAZADO}.`
+        `Ya hay otro superadmin (${plan.otros.map((e) => e.correo_electronico).join(', ')}). Usa --adicional para sumar este o --unico para desplazar al otro al cargo ${CARGO_DESPLAZADO}.`
       );
     }
 

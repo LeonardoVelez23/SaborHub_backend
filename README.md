@@ -117,13 +117,13 @@ Otra base: `TEST_DATABASE_URL=postgres://.../algo_test npm test` (el nombre debe
 
 ## Superadmin de la plataforma
 
-Hay un solo superadmin (la cuenta de la dueña). La API nunca asigna, quita ni elimina ese cargo (403): se hace desde el servidor, con el correo como argumento:
+Solo la dueña de la plataforma es superadmin (una o más cuentas suyas). La API nunca asigna, quita ni elimina ese cargo (403): se hace desde el servidor, con el correo como argumento:
 
 ```bash
 railway run -- npm run superadmin -- <correo>
 ```
 
-Si el correo es de un empleado, le pone el cargo `superadmin` (sin restaurante ni sucursal); si no existe, lo crea pidiendo nombres, apellidos, identificación y contraseña (sin eco). Lista los superadmins actuales y pide confirmación (s/N) antes de escribir. Si ya hay otro, no toca a nadie: con `--unico` lo pasa al cargo `admin` sin sucursal (queda sin acceso a datos hasta que se reubique). `--si` omite la confirmación.
+Si el correo es de un empleado, le pone el cargo `superadmin` (sin restaurante ni sucursal); si no existe, lo crea pidiendo nombres, apellidos, identificación y contraseña (sin eco). Lista los superadmins actuales y pide confirmación (s/N) antes de escribir. Si ya hay otro, no toca a nadie: con `--adicional` suma este y los dos quedan como superadmin (otra cuenta de la misma dueña); con `--unico` lo pasa al cargo `admin` sin sucursal (queda sin acceso a datos hasta que se reubique). `--si` omite la confirmación.
 
 ## Control de acceso (RBAC multi-tenant)
 

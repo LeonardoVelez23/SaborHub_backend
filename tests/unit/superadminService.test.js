@@ -45,7 +45,7 @@ describe('superadminService (script de administración)', () => {
   it('con otro superadmin no toca nada sin unico', async () => {
     const r = repo([emp(1, 'a@x.test', 'superadmin', { restaurante_id: null, sucursal_id: null }), emp(2, 'b@x.test', 'cajero')]);
     const svc = crearSuperadminService({ empleados: r, contrasenias });
-    await expect(svc.asignar({ correo: 'b@x.test' })).rejects.toThrow(/Ya hay otro superadmin \(a@x.test\)/);
+    await expect(svc.asignar({ correo: 'b@x.test' })).rejects.toThrow(/Ya hay otro superadmin \(a@x.test\).*--adicional/);
     expect(r.filas.map((f) => f.cargo)).toEqual(['superadmin', 'cajero']);
   });
 
@@ -55,6 +55,21 @@ describe('superadminService (script de administración)', () => {
     expect(out.desplazados).toEqual(['a@x.test']);
     expect(r.filas[0]).toMatchObject({ cargo: 'admin', restaurante_id: null, sucursal_id: null });
     expect(r.filas[1]).toMatchObject({ cargo: 'superadmin' });
+  });
+
+  it('con adicional suma otro superadmin sin tocar al actual', async () => {
+    const r = repo([emp(1, 'a@x.test', 'superadmin', { restaurante_id: null, sucursal_id: null }), emp(2, 'b@x.test', 'cajero')]);
+    const out = await crearSuperadminService({ empleados: r, contrasenias }).asignar({ correo: 'b@x.test', adicional: true });
+    expect(out.desplazados).toEqual([]);
+    expect(r.filas.map((f) => f.cargo)).toEqual(['superadmin', 'superadmin']);
+    expect(r.filas[1]).toMatchObject({ restaurante_id: null, sucursal_id: null });
+  });
+
+  it('no acepta unico y adicional a la vez', async () => {
+    const r = repo([emp(1, 'a@x.test', 'superadmin')]);
+    const svc = crearSuperadminService({ empleados: r, contrasenias });
+    await expect(svc.asignar({ correo: 'b@x.test', unico: true, adicional: true })).rejects.toThrow('no los dos');
+    expect(r.filas).toHaveLength(1);
   });
 
   it('si el correo ya es el único superadmin, no hay otros', async () => {

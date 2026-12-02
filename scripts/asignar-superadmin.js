@@ -2,12 +2,12 @@
 /**
  * Asigna el cargo `superadmin` (único de la plataforma) a un empleado.
  *
- *   node scripts/asignar-superadmin.js <correo> [--unico] [--si]
+ *   node scripts/asignar-superadmin.js <correo> [--adicional | --unico] [--si]
  *   railway run -- npm run superadmin -- <correo>
  *
  * Si el correo no existe como empleado, lo crea pidiendo los datos por la
  * entrada estándar (la contraseña, sin eco). Si ya hay otro superadmin no
- * toca a nadie; con --unico lo pasa al cargo `admin` sin restaurante ni
+ * toca a nadie; con --adicional se suma uno más (otra cuenta de la dueña); con --unico lo pasa al cargo `admin` sin restaurante ni
  * sucursal (sin acceso a datos hasta que se reubique). Pide confirmación
  * (s/N) antes de escribir; --si la da por hecha. La lógica está en
  * src/services/superadminService.js.
@@ -24,6 +24,7 @@ import { crearSuperadminService } from '../src/services/superadminService.js';
 const args = process.argv.slice(2);
 const correo = args.find((a) => !a.startsWith('--'));
 const unico = args.includes('--unico');
+const adicional = args.includes('--adicional');
 const asumirSi = args.includes('--si');
 
 let oculto = false;
@@ -49,7 +50,7 @@ const mostrar = (e) => `  - ${e.correo_electronico} (${e.nombres} ${e.apellidos}
 
 const main = async () => {
   if (!correo) {
-    console.error('Uso: node scripts/asignar-superadmin.js <correo> [--unico] [--si]');
+    console.error('Uso: node scripts/asignar-superadmin.js <correo> [--adicional | --unico] [--si]');
     return 1;
   }
   const servicio = crearSuperadminService({
@@ -60,8 +61,12 @@ const main = async () => {
   const plan = await servicio.planificar(correo);
   console.log(plan.actuales.length ? 'Superadmins actuales:' : 'Hoy no hay superadmins.');
   plan.actuales.forEach((e) => console.log(mostrar(e)));
-  if (plan.otros.length && !unico) {
-    console.error(`\nYa hay otro superadmin. No se cambió nada: usa --unico para pasarlo al cargo admin sin sucursal.`);
+  if (unico && adicional) {
+    console.error('\nUsa --adicional o --unico, no los dos.');
+    return 1;
+  }
+  if (plan.otros.length && !unico && !adicional) {
+    console.error(`\nYa hay otro superadmin. No se cambió nada: usa --adicional para sumar este (los dos quedan como superadmin) o --unico para pasar al otro al cargo admin sin sucursal.`);
     return 1;
   }
 
@@ -78,13 +83,14 @@ const main = async () => {
     };
   }
   if (unico && plan.otros.length) console.log('Pasarán al cargo admin, sin sucursal:\n' + plan.otros.map(mostrar).join('\n'));
+  if (adicional && plan.otros.length) console.log('Los superadmins actuales lo seguirán siendo.');
 
   if (!asumirSi && (await preguntar('¿Escribir en la base? (s/N): ')).trim().toLowerCase() !== 's') {
     console.log('Cancelado, no se cambió nada.');
     return 0;
   }
 
-  const r = await servicio.asignar({ correo, unico, datos });
+  const r = await servicio.asignar({ correo, unico, adicional, datos });
   console.log(`${r.creado ? 'Creado' : 'Actualizado'}: ${r.empleado.correo_electronico} es superadmin.`);
   r.desplazados.forEach((c) => console.log(`Desplazado a admin: ${c}`));
   return 0;
