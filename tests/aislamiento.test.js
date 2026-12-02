@@ -95,6 +95,21 @@ describe('Aislamiento por restaurante y sucursal', () => {
     expect(await totalDe(await crearEmpleado('superadmin', { restaurante_id: null, sucursal_id: null }))).toBe(3);
   });
 
+  it('nadie cambia la contraseña de personal de otro restaurante o sucursal (RN-21)', async () => {
+    const cajeroC = await empleadoDe('cajero', C);
+    const cajeroB = await empleadoDe('cajero', B);
+    const cambiar = async (admin, empleado) =>
+      (await api().put(`/api/v1/empleados/${empleado.id}`).set(auth(await login(admin))).send({ contrasenia: 'Otra#2026x' })).status;
+
+    const adminX = await crearEmpleado('admin_restaurante', { restaurante_id: A.restaurante_id, sucursal_id: null });
+    // Admin de restaurante: no toca otro restaurante.
+    expect(await cambiar(adminX, cajeroC)).toBe(404);
+    // Admin de sucursal: no toca otra sucursal de su mismo restaurante.
+    expect(await cambiar(await empleadoDe('admin', A), cajeroB)).toBe(404);
+    // Dentro de su alcance sí (sin OTP).
+    expect(await cambiar(adminX, cajeroB)).toBe(200);
+  });
+
   it('el admin de restaurante crea personal en una de sus sucursales, no en otra ni con más alcance (RN-24)', async () => {
     const token = await login(await crearEmpleado('admin_restaurante', { restaurante_id: A.restaurante_id, sucursal_id: null }));
     const nuevo = (datos) =>
