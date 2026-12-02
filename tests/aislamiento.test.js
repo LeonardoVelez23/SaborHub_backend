@@ -75,6 +75,26 @@ describe('Aislamiento por restaurante y sucursal', () => {
     expect((await api().delete(`/api/v1/productos/${productoC.id}`).set(auth(token))).status).toBe(404);
   });
 
+  it('las estadísticas respetan el alcance: admin de sucursal, de restaurante y superadmin', async () => {
+    const totalDe = async (empleado) => {
+      const res = await api().get('/api/v1/pedidos/stats').set(auth(await login(empleado)));
+      expect(res.status).toBe(200);
+      return res.body.data.totalOrders;
+    };
+    // Admin de la sucursal A: solo A (ni B, de su mismo restaurante, ni C).
+    expect(await totalDe(await empleadoDe('admin', A))).toBe(1);
+    // Admin del restaurante X (A y B): nada del restaurante de C.
+    expect(
+      await totalDe(await crearEmpleado('admin_restaurante', { restaurante_id: A.restaurante_id, sucursal_id: null }))
+    ).toBe(2);
+    // Admin del restaurante de C: solo C.
+    expect(
+      await totalDe(await crearEmpleado('admin_restaurante', { restaurante_id: C.restaurante_id, sucursal_id: null }))
+    ).toBe(1);
+    // Superadmin: toda la plataforma.
+    expect(await totalDe(await crearEmpleado('superadmin', { restaurante_id: null, sucursal_id: null }))).toBe(3);
+  });
+
   it('el admin de restaurante crea personal en una de sus sucursales, no en otra ni con más alcance (RN-24)', async () => {
     const token = await login(await crearEmpleado('admin_restaurante', { restaurante_id: A.restaurante_id, sucursal_id: null }));
     const nuevo = (datos) =>
