@@ -95,6 +95,22 @@ describe('Aislamiento por restaurante y sucursal', () => {
     expect(await totalDe(await crearEmpleado('superadmin', { restaurante_id: null, sucursal_id: null }))).toBe(3);
   });
 
+  it('cada admin ve solo el personal de su alcance (RN-21)', async () => {
+    const [cajeroA, cajeroB, cajeroC] = await Promise.all([empleadoDe('cajero', A), empleadoDe('cajero', B), empleadoDe('cajero', C)]);
+    const lista = async (admin) => ids(await api().get('/api/v1/empleados').set(auth(await login(admin))));
+
+    // Admin de sucursal: solo su sucursal, ni la otra de su restaurante ni otro restaurante.
+    const verA = await lista(await empleadoDe('admin', A));
+    expect(verA).toContain(cajeroA.id);
+    expect(verA).not.toContain(cajeroB.id);
+    expect(verA).not.toContain(cajeroC.id);
+
+    // Admin de restaurante: todas sus sucursales, nada de otro restaurante.
+    const verX = await lista(await crearEmpleado('admin_restaurante', { restaurante_id: A.restaurante_id, sucursal_id: null }));
+    expect(verX).toEqual(expect.arrayContaining([cajeroA.id, cajeroB.id]));
+    expect(verX).not.toContain(cajeroC.id);
+  });
+
   it('nadie cambia la contraseña de personal de otro restaurante o sucursal (RN-21)', async () => {
     const cajeroC = await empleadoDe('cajero', C);
     const cajeroB = await empleadoDe('cajero', B);
