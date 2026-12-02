@@ -1,3 +1,5 @@
+import { politicas as politicasBase } from './politicas.js';
+import { esCliente } from '../utils/roles.js';
 import { ErrorNegocio } from '../errors/ErrorNegocio.js';
 import { RegistroDuplicado } from '../errors/RegistroDuplicado.js';
 import { SIN_FILTRO, alcanceDe } from './alcance.js';
@@ -37,9 +39,9 @@ const sinPermiso = () => new ErrorNegocio('No tiene permisos para ver este pago'
  * RN-09 a RN-12). El pago con tarjeta en línea está en pagoTarjetaService.
  */
 /** El cliente ve lo suyo (se comprueba el dueño); el personal, su alcance (RN-21). */
-const alcanceDel = (usuario) => (usuario.rol === 'cliente' ? SIN_FILTRO : alcanceDe(usuario));
+const alcanceDel = (usuario) => (esCliente(usuario) ? SIN_FILTRO : alcanceDe(usuario));
 
-export const crearPagoService = ({ pagos, pedidos, notificaciones = SIN_NOTIFICACIONES }) => {
+export const crearPagoService = ({ pagos, pedidos, notificaciones = SIN_NOTIFICACIONES, politicas = politicasBase }) => {
   /** Después de guardar y sin esperar a Firebase (RN-29). */
   const notificar = (clienteId, pedidoId, estado) => {
     if (ESTADOS_PAGO_NOTIFICADOS.includes(estado)) {
@@ -55,14 +57,14 @@ export const crearPagoService = ({ pagos, pedidos, notificaciones = SIN_NOTIFICA
     obtener: async (id, usuario) => {
       const pago = await pagos.buscarDetallado(id, alcanceDel(usuario));
       if (!pago) throw new ErrorNegocio('Pago no encontrado', 404);
-      if (usuario.rol === 'cliente' && pago.pedido?.cliente_id !== usuario.id) throw sinPermiso();
+      if (!politicas.puede(usuario, 'pago.del_pedido', { clienteId: pago.pedido?.cliente_id })) throw sinPermiso();
       return pago;
     },
 
     delPedido: async (pedidoId, usuario) => {
-      if (usuario.rol === 'cliente') {
+      if (esCliente(usuario)) {
         const pedido = await pedidos.buscar(pedidoId, SIN_FILTRO, { atributos: ['id', 'cliente_id'] });
-        if (pedido && pedido.cliente_id !== usuario.id) throw sinPermiso();
+        if (pedido && !politicas.puede(usuario, 'pago.del_pedido', { clienteId: pedido.cliente_id })) throw sinPermiso();
       }
       const pago = await pagos.delPedido(pedidoId, alcanceDel(usuario));
       if (!pago) throw new ErrorNegocio('No se encontró pago para este pedido', 404);
@@ -81,13 +83,12 @@ export const crearPagoService = ({ pagos, pedidos, notificaciones = SIN_NOTIFICA
       validarValor(valor);
       validarMetodo(metodo_pago);
 
-      const esCliente = usuario.rol === 'cliente';
-      const estadoFinal = esCliente ? 'pendiente' : estado || 'pendiente';
+      const estadoFinal = politicas.puede(usuario, 'pago.fijar_estado') ? estado || 'pendiente' : 'pendiente';
       validarEstado(estadoFinal);
 
       const pedido = await pedidos.buscar(pedido_id, alcanceDel(usuario));
       if (!pedido) throw new ErrorNegocio('El pedido indicado no existe');
-      if (esCliente && pedido.cliente_id !== usuario.id) {
+      if (!politicas.puede(usuario, 'pago.del_pedido', { clienteId: pedido.cliente_id })) {
         throw new ErrorNegocio('No tiene permisos para pagar este pedido', 403);
       }
       if (pedido.estado === 'cancelado') {

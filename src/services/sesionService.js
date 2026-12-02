@@ -1,4 +1,4 @@
-import { nivelDeCargo as nivelPorDefecto } from '../utils/roles.js';
+import { ROL, nivelDeCargo as nivelPorDefecto } from '../utils/roles.js';
 
 /**
  * Validez de una sesión abierta. El rol y el alcance (restaurante y
@@ -10,9 +10,9 @@ import { nivelDeCargo as nivelPorDefecto } from '../utils/roles.js';
 export const crearSesionService = ({ cuentas, rolDeCargo, nivelDeCargo = nivelPorDefecto }) => ({
   /** {rol, nivel, restaurante_id, sucursal_id} vigentes, o null si el usuario ya no existe. */
   vigente: async ({ id, rol }) => {
-    if (rol === 'cliente') {
+    if (rol === ROL.CLIENTE) {
       const cliente = await cuentas.clienteDeSesion(id);
-      return cliente && !cliente.eliminado_en ? { rol: 'cliente', nivel: null, restaurante_id: null, sucursal_id: null } : null;
+      return cliente && !cliente.eliminado_en ? { rol: ROL.CLIENTE, nivel: null, restaurante_id: null, sucursal_id: null } : null;
     }
     const empleado = await cuentas.empleadoDeSesion(id);
     if (!empleado) return null;

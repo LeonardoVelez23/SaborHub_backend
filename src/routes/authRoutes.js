@@ -12,6 +12,7 @@ import {
   vincularSocial
 } from '../controllers/socialController.js';
 import { verifyToken, restrictTo } from '../middlewares/authMiddleware.js';
+import { GRUPO } from '../utils/roles.js';
 import {
   loginLimiter,
   forgotPasswordLimiter,
@@ -28,13 +29,13 @@ router.post('/reset-password', resetPasswordLimiter, resetPassword);
 
 // Ingreso con huella o rostro (app móvil, solo clientes).
 router.post('/biometrico', biometricoLimiter, loginBiometrico);
-router.post('/biometrico/activar', verifyToken, restrictTo('cliente'), activarBiometrico);
-router.delete('/biometrico', verifyToken, restrictTo('cliente'), desactivarBiometrico);
+router.post('/biometrico/activar', verifyToken, restrictTo(GRUPO.CLIENTE), activarBiometrico);
+router.delete('/biometrico', verifyToken, restrictTo(GRUPO.CLIENTE), desactivarBiometrico);
 
 // Ingreso con Google o Apple (app móvil, solo clientes; RF-49 a RF-51).
 router.post('/social', socialLimiter, entrarSocial);
 router.post('/social/registro', socialLimiter, registrarSocial);
 router.post('/social/vincular', socialLimiter, vincularSocial);
-router.delete('/social/:proveedor', verifyToken, restrictTo('cliente'), desvincularSocial);
+router.delete('/social/:proveedor', verifyToken, restrictTo(GRUPO.CLIENTE), desvincularSocial);
 
 export default router;

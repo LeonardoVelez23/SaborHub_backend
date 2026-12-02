@@ -1,3 +1,5 @@
+import { politicas as politicasBase } from './politicas.js';
+import { ROL, esCliente } from '../utils/roles.js';
 import { ErrorNegocio } from '../errors/ErrorNegocio.js';
 import { SIN_NOTIFICACIONES } from './notificacionService.js';
 import { SIN_AVISOS } from './avisoCatalogoService.js';
@@ -34,9 +36,9 @@ export const crearPedidoService = ({
   transacciones,
   reloj,
   notificaciones = SIN_NOTIFICACIONES,
-  avisos = SIN_AVISOS
+  avisos = SIN_AVISOS,
+  politicas = politicasBase
 }) => {
-  const esCliente = (usuario) => usuario.rol === 'cliente';
   /** El cliente ve lo suyo (se filtra por cliente); el personal, su alcance. */
   const alcanceDel = (usuario) => (esCliente(usuario) ? SIN_FILTRO : alcanceDe(usuario));
 
@@ -194,7 +196,7 @@ export const crearPedidoService = ({
         // Un cliente no asigna personal a su pedido. El mesero que no
         // indica responsable queda como responsable (RF-56).
         const empleadoPedido =
-          empleado_id === undefined && usuario.rol === 'mesero' ? usuario.id : empleado_id;
+          empleado_id === undefined && usuario.rol === ROL.MESERO ? usuario.id : empleado_id;
         const empleadoId = deCliente ? null : await empleadoValido(empleadoPedido, 'empleado_id', sucursalId, t);
         const preparacionId = deCliente
           ? null
@@ -235,7 +237,7 @@ export const crearPedidoService = ({
       const cambio = await transacciones.ejecutar(async (t) => {
         const pedido = await pedidos.bloquear(id, t, alcanceDe(usuario));
         if (!pedido) throw new ErrorNegocio('Pedido no encontrado', 404);
-        if (usuario.rol === 'mesero') {
+        if (!politicas.puede(usuario, 'pedido.modificar_sin_restricciones')) {
           validarCambioDeMesero(pedido, { estado, empleado_id, empleado_preparacion_id, modalidad });
         }
 

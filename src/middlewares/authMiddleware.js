@@ -45,8 +45,9 @@ export const tokenOpcional = (req, res, next) =>
   req.headers.authorization ? verifyToken(req, res, next) : next();
 
 export const restrictTo = (...roles) => {
-  return (req, res, next) => {
-    if (!req.user || !roles.includes(req.user.rol)) {
+  const permitidos = roles.flat();
+  const middleware = (req, res, next) => {
+    if (!req.user || !permitidos.includes(req.user.rol)) {
       return res.status(403).json({
         success: false,
         message: 'No tiene permisos para realizar esta acción'
@@ -54,4 +55,7 @@ export const restrictTo = (...roles) => {
     }
     next();
   };
+  // Para revisar (en pruebas) qué roles entran en cada ruta.
+  middleware.roles = Object.freeze([...permitidos]);
+  return middleware;
 };

@@ -1,3 +1,4 @@
+import { politicas } from './politicas.js';
 import { ErrorNegocio } from '../errors/ErrorNegocio.js';
 
 /**
@@ -121,7 +122,7 @@ export const validarCambioDeMesero = (pedido, cambios) => {
  * pide; el cocinero no cancela.
  */
 export const validarTransicion = (estadoActual, nuevoEstado, rol) => {
-  if (nuevoEstado === 'cancelado' && rol === 'cocinero') {
+  if (nuevoEstado === 'cancelado' && !politicas.puede({ rol }, 'pedido.cancelar')) {
     throw new ErrorNegocio('Los cocineros no tienen permiso para cancelar pedidos', 403);
   }
   const permitidos = TRANSICIONES[estadoActual] || [];

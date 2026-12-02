@@ -1,6 +1,7 @@
 import { ErrorNegocio } from '../errors/ErrorNegocio.js';
 import { RegistroDuplicado } from '../errors/RegistroDuplicado.js';
 import { nivelDeCargo } from '../utils/roles.js';
+import { politicas as politicasBase } from './politicas.js';
 import { SIN_FILTRO, alcanceDe, sucursalParaEscribir } from './alcance.js';
 import { cambioDeContrasenia, comprobarDuenio, opcional, sinContrasenia, validarPolitica } from './cuentas.js';
 
@@ -39,7 +40,7 @@ const comprobarNivel = (usuario, cargo) => {
 const alcanceSobre = (usuario, id) => (String(usuario.id) === String(id) ? SIN_FILTRO : alcanceDe(usuario));
 
 /** Personal del restaurante (RF-06, RF-07, RF-40). `usuario` es el de la sesión. */
-export const crearEmpleadoService = ({ empleados, sucursales, otps, contrasenias }) => {
+export const crearEmpleadoService = ({ empleados, sucursales, otps, contrasenias, politicas = politicasBase }) => {
   /**
    * Restaurante y sucursal de un empleado con `cargo`: la sucursal indicada
    * (solo si quien asigna tiene alcance mayor que una sucursal) o la de
@@ -67,7 +68,7 @@ export const crearEmpleadoService = ({ empleados, sucursales, otps, contrasenias
 
     /** El personal que no es admin solo ve su propio perfil. */
     obtener: async (id, usuario) => {
-      if (usuario.rol !== 'admin' && String(usuario.id) !== String(id)) {
+      if (!politicas.puede(usuario, 'empleado.ver', { id })) {
         throw new ErrorNegocio('No tiene permisos para ver este perfil', 403);
       }
       const empleado = await empleados.buscarSinContrasenia(id, alcanceSobre(usuario, id));
@@ -106,7 +107,7 @@ export const crearEmpleadoService = ({ empleados, sucursales, otps, contrasenias
 
     actualizar: async (id, usuario, datos) => {
       const { identificacion, nombres, apellidos, correo_electronico, telefono, cargo, turno_trabajo } = datos;
-      comprobarDuenio(usuario, id);
+      comprobarDuenio(usuario, id, politicas);
       const empleado = await empleados.buscar(id, alcanceSobre(usuario, id));
       if (!empleado) throw noEncontrado();
 
@@ -114,7 +115,7 @@ export const crearEmpleadoService = ({ empleados, sucursales, otps, contrasenias
       const cambiaCargo = cargo !== undefined && nuevoCargo !== empleado.cargo;
       // Solo el administrador cambia cargo y turno: el cargo define el rol,
       // así que un empleado podría darse permisos de admin.
-      if (usuario.rol !== 'admin') {
+      if (!politicas.puede(usuario, 'empleado.cambiar_cargo_o_turno')) {
         const cambiaTurno = turno_trabajo !== undefined && normalizar(turno_trabajo) !== empleado.turno_trabajo;
         if (cambiaCargo || cambiaTurno) {
           throw new ErrorNegocio('Solo el administrador puede cambiar el cargo o el turno de trabajo', 403);
@@ -133,7 +134,7 @@ export const crearEmpleadoService = ({ empleados, sucursales, otps, contrasenias
           cuenta: empleado,
           contrasenia: datos.contrasenia,
           otp: datos.otp,
-          sinOtp: usuario.rol === 'admin' && usuario.id !== empleado.id
+          sinOtp: politicas.puede(usuario, 'cuenta.contrasenia_sin_otp', { id: empleado.id })
         },
         { otps, contrasenias }
       );

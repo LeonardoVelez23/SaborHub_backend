@@ -1,5 +1,6 @@
 import { ErrorNegocio } from '../errors/ErrorNegocio.js';
 import { errorDeContrasenia } from '../utils/password.js';
+import { politicas as politicasBase } from './politicas.js';
 
 /**
  * Reglas comunes de las cuentas de clientes y empleados.
@@ -14,8 +15,8 @@ export const validarPolitica = (contrasenia) => {
 export const opcional = (valor) => valor?.trim() || null;
 
 /** Puede modificar el perfil `id` el administrador o el propio usuario (RN-16). */
-export const comprobarDuenio = (usuario, id) => {
-  if (usuario && usuario.rol !== 'admin' && String(usuario.id) !== String(id)) {
+export const comprobarDuenio = (usuario, id, politicas = politicasBase) => {
+  if (usuario && !politicas.puede(usuario, 'cuenta.modificar', { id })) {
     throw new ErrorNegocio('No tiene permisos para modificar este perfil', 403);
   }
 };

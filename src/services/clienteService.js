@@ -1,6 +1,8 @@
 import { ErrorNegocio } from '../errors/ErrorNegocio.js';
 import { RegistroDuplicado } from '../errors/RegistroDuplicado.js';
 import { cambioDeContrasenia, comprobarDuenio, opcional, sinContrasenia, validarPolitica } from './cuentas.js';
+import { politicas as politicasBase } from './politicas.js';
+import { esCliente } from '../utils/roles.js';
 
 /** Identificación y correo únicos entre clientes (RN-18). */
 const unico = async (operacion) => {
@@ -19,13 +21,12 @@ const noEncontrado = () => new ErrorNegocio('Cliente no encontrado', 404);
 /** El consumidor final es del sistema: no se edita ni se elimina (RN-38). */
 const consumidorFinalFijo = () => new ErrorNegocio('El consumidor final no se puede modificar ni eliminar', 403);
 
-const esPersonal = (usuario) => Boolean(usuario) && usuario.rol !== 'cliente';
-const esSuperadmin = (usuario) => usuario?.nivel === 'plataforma';
+const esPersonal = (usuario) => Boolean(usuario) && !esCliente(usuario);
 
 /** La cuenta solo la modifica el propio cliente o el superadmin (RN-28). */
-const comprobarCuenta = (usuario, id) => {
-  if (usuario?.rol === 'cliente') return comprobarDuenio(usuario, id);
-  if (!esSuperadmin(usuario)) {
+const comprobarCuenta = (usuario, id, politicas) => {
+  if (esCliente(usuario)) return comprobarDuenio(usuario, id, politicas);
+  if (!politicas.puede(usuario, 'cliente.administrar_cuenta')) {
     throw new ErrorNegocio('Solo el cliente o el superadmin pueden modificar la cuenta de un cliente', 403);
   }
 };
@@ -41,7 +42,15 @@ const conAfiliacion = (cliente) => {
  * ({id, rol, nivel, restaurante_id}) o null en el registro público.
  * `afiliacion` es el servicio de clientes por restaurante (RN-26 a RN-28).
  */
-export const crearClienteService = ({ clientes, afiliacion, otps, contrasenias, versionLegal, ahora = () => new Date() }) => ({
+export const crearClienteService = ({
+  clientes,
+  afiliacion,
+  otps,
+  contrasenias,
+  versionLegal,
+  ahora = () => new Date(),
+  politicas = politicasBase
+}) => ({
   /** Solo los afiliados al restaurante del personal; el superadmin, todos (RN-26). */
   listar: async (usuario) => (await afiliacion.clientesDelPersonal(usuario)).map(conAfiliacion),
 
@@ -50,7 +59,7 @@ export const crearClienteService = ({ clientes, afiliacion, otps, contrasenias, 
 
   /** Un cliente solo ve su propio perfil; el personal, a sus afiliados (fuera de ellos, 404). */
   obtener: async (id, usuario) => {
-    if (usuario.rol === 'cliente' && String(usuario.id) !== String(id)) {
+    if (!politicas.puede(usuario, 'cliente.ver', { id })) {
       throw new ErrorNegocio('No tiene permisos para ver este perfil', 403);
     }
     if (esPersonal(usuario) && !(await afiliacion.visibleParaPersonal(usuario, id))) throw noEncontrado();
@@ -109,13 +118,13 @@ export const crearClienteService = ({ clientes, afiliacion, otps, contrasenias, 
    */
   actualizar: async (id, usuario, datos) => {
     const { identificacion, nombres, apellidos, correo_electronico, telefono } = datos;
-    comprobarCuenta(usuario, id);
+    comprobarCuenta(usuario, id, politicas);
     const cliente = await clientes.buscar(id);
     if (!cliente) throw noEncontrado();
     if (cliente.es_consumidor_final) throw consumidorFinalFijo();
 
     const cambio = await cambioDeContrasenia(
-      { cuenta: cliente, contrasenia: datos.contrasenia, otp: datos.otp, sinOtp: esSuperadmin(usuario) },
+      { cuenta: cliente, contrasenia: datos.contrasenia, otp: datos.otp, sinOtp: politicas.puede(usuario, 'cliente.administrar_cuenta') },
       { otps, contrasenias }
     );
 
@@ -134,7 +143,7 @@ export const crearClienteService = ({ clientes, afiliacion, otps, contrasenias, 
 
   /** Solo el superadmin (RN-28); el cliente elimina la suya en /privacidad. */
   eliminar: async (id, usuario) => {
-    if (!esSuperadmin(usuario)) {
+    if (!politicas.puede(usuario, 'cliente.administrar_cuenta')) {
       throw new ErrorNegocio('Solo el superadmin puede eliminar la cuenta de un cliente', 403);
     }
     const cliente = await clientes.buscar(id);

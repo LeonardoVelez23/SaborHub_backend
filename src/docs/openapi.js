@@ -1,3 +1,4 @@
+import { GRUPO, ROL } from '../utils/roles.js';
 /**
  * Contrato de la API (OpenAPI 3.1). Se sirve en GET /api/v1/openapi.json y
  * se puede abrir en https://editor.swagger.io (File → Import URL).
@@ -57,8 +58,6 @@ const cuerpo = (schema, requerido = true) => ({
   requestBody: { required: requerido, content: json(schema) }
 });
 
-const PERSONAL = ['admin', 'empleado', 'cajero', 'cocinero', 'mesero'];
-const CAJA = ['admin', 'empleado', 'cajero'];
 
 const SUCURSAL_QUERY = {
   name: 'sucursal_id',
@@ -531,7 +530,7 @@ export const openapi = {
       delete: {
         tags: ['Autenticación'],
         summary: 'Desactivar el ingreso con huella en este dispositivo',
-        ...protegido(['cliente']),
+        ...protegido(GRUPO.CLIENTE),
         ...cuerpo({ type: 'object', properties: { credencial: { type: 'string' } } }, false),
         responses: { ...ok('Desactivado (también si la credencial no existía)', undefined), ...E401, ...E403 }
       }
@@ -542,7 +541,7 @@ export const openapi = {
         summary: 'Activar el ingreso con huella o rostro',
         description:
           'Crea una credencial `<id>.<secreto>` (el servidor guarda solo el SHA-256 del secreto). Máximo 5 por cliente: se borran las de uso más antiguo. Se revocan todas al cambiar la contraseña o eliminar la cuenta.',
-        ...protegido(['cliente']),
+        ...protegido(GRUPO.CLIENTE),
         ...cuerpo({ type: 'object', properties: { dispositivo: { type: 'string', maxLength: 100 } } }, false),
         responses: {
           ...ok('Credencial creada', { type: 'object', properties: { credencial: { type: 'string' } } }, '201'),
@@ -635,7 +634,7 @@ export const openapi = {
           'emitido hace menos de 5 minutos (volver a entrar con el proveedor; si no, 401 `reautenticacion_requerida`) y no deja quitar el',
           'último medio de ingreso (400 `ultimo_medio_ingreso`). Devuelve los proveedores que quedan.'
         ].join(' '),
-        ...protegido(['cliente']),
+        ...protegido(GRUPO.CLIENTE),
         parameters: [{ name: 'proveedor', in: 'path', required: true, schema: { enum: ['google', 'apple'] } }],
         ...cuerpo({ type: 'object', properties: { id_token: { type: 'string' } } }, false),
         responses: {
@@ -678,7 +677,7 @@ export const openapi = {
         tags: ['Restaurantes'],
         summary: 'Restaurantes (RF-35)',
         description: 'superadmin: todos; el resto del personal admin, solo el suyo.',
-        ...protegido(['admin']),
+        ...protegido(GRUPO.ADMIN),
         responses: { ...ok('Lista', lista(ref('Restaurante'))), ...E401, ...E403 }
       },
       post: {
@@ -686,7 +685,7 @@ export const openapi = {
         summary: 'Crear restaurante (solo superadmin, RN-24)',
         description: 'Su administrador se crea después con POST /empleados (cargo admin_restaurante y restaurante_id).',
         'x-reglas': ['RN-24'],
-        ...protegido(['admin']),
+        ...protegido(GRUPO.ADMIN),
         ...cuerpo({
           type: 'object',
           required: ['nombre'],
@@ -700,7 +699,7 @@ export const openapi = {
       get: {
         tags: ['Restaurantes'],
         summary: 'Un restaurante de su alcance',
-        ...protegido(['admin']),
+        ...protegido(GRUPO.ADMIN),
         responses: { ...ok('Restaurante', ref('Restaurante')), ...E401, ...E403, ...E404 }
       },
       put: {
@@ -708,7 +707,7 @@ export const openapi = {
         summary: 'Editar restaurante; suspender o reactivar (estado, solo superadmin)',
         description: 'Datos: superadmin o admin_restaurante del propio. Un restaurante suspendido no recibe pedidos (RN-22).',
         'x-reglas': ['RN-22', 'RN-24'],
-        ...protegido(['admin']),
+        ...protegido(GRUPO.ADMIN),
         ...cuerpo({
           type: 'object',
           properties: {
@@ -734,7 +733,7 @@ export const openapi = {
         summary: 'Crear sucursal (RF-36)',
         description: 'admin_restaurante: en su restaurante; superadmin: indica restaurante_id. El resto, 403 (RN-24).',
         'x-reglas': ['RN-24'],
-        ...protegido(['admin']),
+        ...protegido(GRUPO.ADMIN),
         ...cuerpo({
           type: 'object',
           required: ['nombre', 'direccion'],
@@ -757,7 +756,7 @@ export const openapi = {
       get: {
         tags: ['Restaurantes'],
         summary: 'Sucursales de su alcance, activas o no (gestión)',
-        ...protegido(['admin']),
+        ...protegido(GRUPO.ADMIN),
         responses: { ...ok('Lista', lista(ref('Sucursal'))), ...E401, ...E403 }
       }
     },
@@ -773,7 +772,7 @@ export const openapi = {
         summary: 'Editar sucursal (RF-36)',
         description: 'admin_restaurante y superadmin: todo, incluida la ubicación (latitud y longitud). Admin de la sucursal: solo telefono y horario (403 si no). Fuera del alcance: 404.',
         'x-reglas': ['RN-21', 'RN-22', 'RN-24'],
-        ...protegido(['admin']),
+        ...protegido(GRUPO.ADMIN),
         ...cuerpo({
           type: 'object',
           properties: {
@@ -804,7 +803,7 @@ export const openapi = {
         summary: 'Crear categoría (RF-09)',
         description: 'Se crea en la sucursal del usuario de la sesión (403 si no tiene sucursal).',
         'x-reglas': ['RN-17', 'RN-21'],
-        ...protegido(CAJA),
+        ...protegido(GRUPO.GESTION),
         ...cuerpo({
           type: 'object',
           required: ['nombre'],
@@ -819,14 +818,14 @@ export const openapi = {
       put: {
         tags: ['Catálogo'],
         summary: 'Renombrar categoría',
-        ...protegido(CAJA),
+        ...protegido(GRUPO.GESTION),
         ...cuerpo({ type: 'object', required: ['nombre'], properties: { nombre: { type: 'string' } } }),
         responses: { ...ok('Actualizada', ref('Categoria')), ...E400, ...E401, ...E403, ...E404 }
       },
       delete: {
         tags: ['Catálogo'],
         summary: 'Eliminar categoría (falla si tiene productos)',
-        ...protegido(['admin']),
+        ...protegido(GRUPO.ADMIN),
         responses: { ...ok('Eliminada', undefined), ...E400, ...E401, ...E403, ...E404 }
       }
     },
@@ -843,7 +842,7 @@ export const openapi = {
         summary: 'Crear producto (RF-10, RF-11)',
         description: 'Se crea en la sucursal del usuario de la sesión (403 si no tiene); la categoría debe ser de esa sucursal.',
         'x-reglas': ['RN-17', 'RN-21'],
-        ...protegido(CAJA),
+        ...protegido(GRUPO.GESTION),
         ...cuerpo({
           allOf: [
             ref('ProductoEntrada'),
@@ -859,14 +858,14 @@ export const openapi = {
       put: {
         tags: ['Catálogo'],
         summary: 'Editar producto (campos omitidos no cambian; imagen_codigo null o "" la quita)',
-        ...protegido(CAJA),
+        ...protegido(GRUPO.GESTION),
         ...cuerpo(ref('ProductoEntrada')),
         responses: { ...ok('Actualizado', ref('Producto')), ...E400, ...E401, ...E403, ...E404 }
       },
       delete: {
         tags: ['Catálogo'],
         summary: 'Eliminar producto (falla si está en pedidos)',
-        ...protegido(['admin']),
+        ...protegido(GRUPO.ADMIN),
         responses: { ...ok('Eliminado', undefined), ...E400, ...E401, ...E403, ...E404 }
       }
     },
@@ -877,7 +876,7 @@ export const openapi = {
         tags: ['Afiliaciones'],
         summary: 'Mis restaurantes (RF-45)',
         description: 'Restaurantes a los que el cliente ha pedido, con el estado de cada afiliación.',
-        ...protegido(['cliente']),
+        ...protegido(GRUPO.CLIENTE),
         responses: { ...ok('Lista', lista(ref('Afiliacion'))), ...E401, ...E403 }
       },
       post: {
@@ -886,7 +885,7 @@ export const openapi = {
         description:
           'Ya no es necesario para pedir: el primer pedido afilia al cliente. Se mantiene por compatibilidad. Exige `acepta_compartir: true` y `version_legal` igual a la vigente de GET /legal. Idempotente si ya está activa; reactiva una retirada. Bloqueada en ese restaurante: 403.',
         'x-reglas': ['RN-27'],
-        ...protegido(['cliente']),
+        ...protegido(GRUPO.CLIENTE),
         ...cuerpo({
           type: 'object',
           required: ['restaurante_id', 'acepta_compartir', 'version_legal'],
@@ -906,7 +905,7 @@ export const openapi = {
         summary: 'Dejar de aparecer en un restaurante (RF-45)',
         description:
           'El restaurante deja de ver al cliente; los pedidos anteriores se conservan y un pedido nuevo vuelve a afiliarlo. Sin afiliación: 404. Si el restaurante lo bloqueó: 409 (retirar no levanta el bloqueo).',
-        ...protegido(['cliente']),
+        ...protegido(GRUPO.CLIENTE),
         responses: {
           ...ok('Retirado', undefined),
           ...E400,
@@ -926,7 +925,7 @@ export const openapi = {
         description:
           'El personal ve solo los clientes afiliados a su restaurante, cada uno con su `afiliacion`; el superadmin, todos los activos (con `afiliacion: null`). Personal sin restaurante: 403.',
         'x-reglas': ['RN-26'],
-        ...protegido(['admin', 'empleado', 'cajero', 'mesero']),
+        ...protegido(GRUPO.ATENCION),
         responses: {
           ...ok('Lista', lista({ allOf: [ref('Cliente'), { type: 'object', properties: { afiliacion: { oneOf: [ref('Afiliacion'), { type: 'null' }] } } }] })),
           ...E401,
@@ -967,7 +966,7 @@ export const openapi = {
         description:
           'Devuelve solo id, nombres, apellidos y el estado de su afiliación al restaurante de quien busca (null si no está afiliado). Sin coincidencia exacta: 404. No lista clientes de otros restaurantes.',
         'x-reglas': ['RN-26'],
-        ...protegido(['admin', 'empleado', 'cajero', 'mesero']),
+        ...protegido(GRUPO.ATENCION),
         parameters: [{ name: 'q', in: 'query', required: true, description: 'Identificación o correo exactos', schema: { type: 'string' } }],
         responses: {
           ...ok('Cliente', {
@@ -994,7 +993,7 @@ export const openapi = {
         description:
           'Solo afecta al restaurante del admin; la cuenta y sus otros restaurantes no cambian. Un cliente bloqueado no puede pedir aquí (403). El superadmin indica `restaurante_id`. Sin afiliación en el restaurante: 404.',
         'x-reglas': ['RN-27', 'RN-28'],
-        ...protegido(['admin']),
+        ...protegido(GRUPO.ADMIN),
         ...cuerpo({
           type: 'object',
           required: ['bloqueado'],
@@ -1014,7 +1013,7 @@ export const openapi = {
         summary: 'Un cliente (el cliente solo el suyo; el personal, solo afiliados a su restaurante)',
         description: 'Fuera de los afiliados del restaurante del personal: 404 (RN-26). El superadmin ve cualquiera.',
         'x-reglas': ['RN-26'],
-        ...protegido(['admin', 'cliente']),
+        ...protegido(GRUPO.CLIENTE_O_ADMIN),
         responses: { ...ok('Cliente', ref('Cliente')), ...E401, ...E403, ...E404 }
       },
       put: {
@@ -1023,7 +1022,7 @@ export const openapi = {
         description:
           'Solo el propio cliente o el superadmin (el resto del personal: 403). Campos omitidos no cambian; telefono "" lo borra. Cambiar `contrasenia` exige `otp` (de /auth/forgot-password), salvo que lo haga el superadmin.',
         'x-reglas': ['RN-16', 'RN-28'],
-        ...protegido(['admin', 'cliente']),
+        ...protegido(GRUPO.CLIENTE_O_ADMIN),
         ...cuerpo({
           type: 'object',
           properties: {
@@ -1043,7 +1042,7 @@ export const openapi = {
         summary: 'Eliminar cliente (falla si tiene pedidos)',
         description: 'Solo el superadmin (RN-28); el resto del personal: 403. El cliente elimina su propia cuenta con DELETE /privacidad/mi-cuenta.',
         'x-reglas': ['RN-28'],
-        ...protegido(['admin']),
+        ...protegido(GRUPO.ADMIN),
         responses: { ...ok('Eliminado', undefined), ...E400, ...E401, ...E403, ...E404 }
       }
     },
@@ -1051,7 +1050,7 @@ export const openapi = {
       get: {
         tags: ['Usuarios'],
         summary: 'Empleados de su alcance (RF-07, RF-40)',
-        ...protegido(['admin']),
+        ...protegido(GRUPO.ADMIN),
         responses: { ...ok('Lista', lista(ref('Empleado'))), ...E401, ...E403 }
       },
       post: {
@@ -1060,7 +1059,7 @@ export const openapi = {
         description:
           'Queda en la sucursal del administrador que lo crea; admin_restaurante y superadmin indican sucursal_id (o restaurante_id para un admin_restaurante). Nadie asigna un cargo con más alcance que el suyo (403, RN-24).',
         'x-reglas': ['RN-18', 'RN-21', 'RN-24'],
-        ...protegido(['admin']),
+        ...protegido(GRUPO.ADMIN),
         ...cuerpo({
           type: 'object',
           required: ['identificacion', 'nombres', 'apellidos', 'correo_electronico', 'contrasenia'],
@@ -1085,7 +1084,7 @@ export const openapi = {
       get: {
         tags: ['Usuarios'],
         summary: 'Un empleado (no admin: solo el suyo)',
-        ...protegido(['admin', 'empleado', 'cajero', 'mesero']),
+        ...protegido(GRUPO.ATENCION),
         responses: { ...ok('Empleado', ref('Empleado')), ...E401, ...E403, ...E404 }
       },
       put: {
@@ -1093,14 +1092,14 @@ export const openapi = {
         summary: 'Editar empleado',
         description:
           'No admin: solo su perfil y sin cambiar cargo ni turno (403). Cambiar la contraseña exige `otp`, salvo el admin cambiando la de otro.',
-        ...protegido(PERSONAL),
+        ...protegido(GRUPO.PERSONAL),
         ...cuerpo({ allOf: [ref('Empleado'), { type: 'object', properties: { contrasenia: ref('Contrasenia'), otp: { type: 'string' } } }] }),
         responses: { ...ok('Actualizado', ref('Empleado')), ...E400, ...E401, ...E403, ...E404 }
       },
       delete: {
         tags: ['Usuarios'],
         summary: 'Eliminar empleado',
-        ...protegido(['admin']),
+        ...protegido(GRUPO.ADMIN),
         responses: { ...ok('Eliminado', undefined), ...E400, ...E401, ...E403, ...E404 }
       }
     },
@@ -1111,7 +1110,7 @@ export const openapi = {
         tags: ['Pedidos'],
         summary: 'Pedidos, del más reciente al más antiguo (RF-16)',
         description: 'Un cliente recibe solo los suyos. El personal, los de su alcance (RN-21), y puede filtrar por cliente.',
-        ...protegido(['cliente', ...PERSONAL]),
+        ...protegido([...GRUPO.CLIENTE, ...GRUPO.PERSONAL]),
         parameters: [{ name: 'cliente_id', in: 'query', schema: { type: 'integer', minimum: 1 } }],
         responses: { ...ok('Lista', lista(ref('Pedido'))), ...E400, ...E401, ...E403 }
       },
@@ -1130,7 +1129,7 @@ export const openapi = {
           'Cliente bloqueado en ese restaurante: 403.'
         ].join(' '),
         'x-reglas': ['RN-06', 'RN-07', 'RN-08', 'RN-19', 'RN-20', 'RN-21', 'RN-22', 'RN-27', 'RN-38', 'RN-39'],
-        ...protegido(['cliente', 'admin', 'empleado', 'cajero', 'mesero']),
+        ...protegido([...GRUPO.CLIENTE, ...GRUPO.ATENCION]),
         ...cuerpo({
           type: 'object',
           required: ['modalidad', 'detalles'],
@@ -1165,7 +1164,7 @@ export const openapi = {
         summary: 'Estadísticas del dashboard (RF-29 a RF-33, RF-41)',
         description: 'Solo del alcance de quien las pide: su sucursal, su restaurante o la plataforma.',
         'x-reglas': ['RN-13', 'RN-21'],
-        ...protegido(CAJA),
+        ...protegido(GRUPO.GESTION),
         parameters: [
           { name: 'desde', in: 'query', schema: { type: 'string', format: 'date' } },
           { name: 'hasta', in: 'query', schema: { type: 'string', format: 'date' } }
@@ -1200,7 +1199,7 @@ export const openapi = {
         tags: ['Pedidos'],
         summary: 'Mis pedidos con su pago (RF-26)',
         description: 'Del más reciente (id mayor) al más antiguo. La app consulta cada 3 s mientras haya pedidos en curso (RF-27).',
-        ...protegido(['cliente']),
+        ...protegido(GRUPO.CLIENTE),
         responses: { ...ok('Lista', lista(ref('MiPedido'))), ...E401, ...E403 }
       }
     },
@@ -1223,7 +1222,7 @@ export const openapi = {
           'Cancelar devuelve el stock y pasa el pago pendiente a rechazado y el aprobado a reembolsado.'
         ].join(' '),
         'x-reglas': ['RN-01', 'RN-02', 'RN-03', 'RN-04', 'RN-40'],
-        ...protegido(PERSONAL),
+        ...protegido(GRUPO.PERSONAL),
         ...cuerpo({
           type: 'object',
           properties: {
@@ -1239,7 +1238,7 @@ export const openapi = {
         tags: ['Pedidos'],
         summary: 'Eliminar pedido solicitado o cancelado y sin pago (RF-20)',
         'x-reglas': ['RN-05'],
-        ...protegido(['admin']),
+        ...protegido(GRUPO.ADMIN),
         responses: { ...ok('Eliminado (devuelve el stock si no estaba cancelado)', undefined), ...E400, ...E401, ...E403, ...E404 }
       }
     },
@@ -1252,7 +1251,7 @@ export const openapi = {
         description:
           'La sucursal del personal; el admin de restaurante y el superadmin indican sucursal_id (obligatorio para ellos). Solo activas, salvo incluir_inactivas=true. Orden por nombre (Mesa 2 antes que Mesa 10).',
         'x-reglas': ['RN-21', 'RN-39'],
-        ...protegido(PERSONAL),
+        ...protegido(GRUPO.PERSONAL),
         parameters: [
           { name: 'sucursal_id', in: 'query', schema: { type: 'integer', minimum: 1 } },
           { name: 'incluir_inactivas', in: 'query', schema: { type: 'boolean' } }
@@ -1262,7 +1261,7 @@ export const openapi = {
       post: {
         tags: ['Mesas'],
         summary: 'Crear mesa (RF-55)',
-        ...protegido(CAJA),
+        ...protegido(GRUPO.GESTION),
         ...cuerpo({
           type: 'object',
           required: ['nombre'],
@@ -1282,7 +1281,7 @@ export const openapi = {
       put: {
         tags: ['Mesas'],
         summary: 'Renombrar, activar o desactivar una mesa (RF-55)',
-        ...protegido(CAJA),
+        ...protegido(GRUPO.GESTION),
         ...cuerpo({
           type: 'object',
           properties: { nombre: { type: 'string', maxLength: 30 }, activa: { type: 'boolean' } }
@@ -1300,7 +1299,7 @@ export const openapi = {
         tags: ['Mesas'],
         summary: 'Eliminar una mesa sin pedidos (RF-55)',
         'x-reglas': ['RN-39'],
-        ...protegido(['admin']),
+        ...protegido(GRUPO.ADMIN),
         responses: {
           ...ok('Eliminada', undefined),
           ...error('409', 'La mesa tiene pedidos: desactívala'),
@@ -1316,7 +1315,7 @@ export const openapi = {
       get: {
         tags: ['Pagos'],
         summary: 'Pagos de su alcance con su pedido y cliente, por fecha descendente (RF-24)',
-        ...protegido(CAJA),
+        ...protegido(GRUPO.GESTION),
         responses: { ...ok('Lista', lista(ref('Pago'))), ...E401, ...E403 }
       },
       post: {
@@ -1325,7 +1324,7 @@ export const openapi = {
         description:
           'Un pago por pedido. El valor debe ser igual al total. Pedido confirmado o posterior, nunca cancelado. Si lo registra un cliente: solo de sus pedidos y siempre queda pendiente.',
         'x-reglas': ['RN-09', 'RN-10', 'RN-11', 'RN-12'],
-        ...protegido(['cliente', 'admin', 'empleado', 'cajero', 'cocinero']),
+        ...protegido([...GRUPO.CLIENTE, ...GRUPO.GESTION, ROL.COCINERO]),
         ...cuerpo({
           type: 'object',
           required: ['pedido_id', 'fecha', 'valor', 'metodo_pago'],
@@ -1345,7 +1344,7 @@ export const openapi = {
       get: {
         tags: ['Pagos'],
         summary: 'Mis pagos registrados, del más reciente al más antiguo',
-        ...protegido(['cliente']),
+        ...protegido(GRUPO.CLIENTE),
         responses: {
           ...ok('Lista', lista({
             allOf: [ref('Pago'), { type: 'object', properties: { pedido: { type: 'object', description: 'id, fecha, hora, estado, valor_total, sucursal_id y sucursal {id, nombre, restaurante {id, nombre}}' } } }]
@@ -1365,7 +1364,7 @@ export const openapi = {
           'responseUrl = PAYPHONE_RESPONSE_URL, cancellationUrl = la misma con clientTransactionId y cancelado=1).',
           'Devuelve la URL de la página intermedia /pagos/payphone/ir?u=<payWithCard>. Pedido del cliente, no cancelado y sin pago cerrado (solo un pago pendiente se puede reemplazar).'
         ].join(' '),
-        ...protegido(['cliente']),
+        ...protegido(GRUPO.CLIENTE),
         ...cuerpo({ type: 'object', required: ['pedido_id'], properties: { pedido_id: { type: 'integer' } } }),
         responses: {
           ...ok('Pago iniciado', {
@@ -1402,7 +1401,7 @@ export const openapi = {
         tags: ['Pagos'],
         summary: 'Actualizar pago (RF-23)',
         description: 'No se aprueba el pago de un pedido cancelado; el valor debe seguir igual al total.',
-        ...protegido(CAJA),
+        ...protegido(GRUPO.GESTION),
         ...cuerpo({
           type: 'object',
           properties: {
@@ -1418,7 +1417,7 @@ export const openapi = {
       delete: {
         tags: ['Pagos'],
         summary: 'Eliminar pago (RF-25)',
-        ...protegido(['admin']),
+        ...protegido(GRUPO.ADMIN),
         responses: { ...ok('Eliminado', undefined), ...E401, ...E403, ...E404 }
       }
     },
@@ -1428,7 +1427,7 @@ export const openapi = {
       get: {
         tags: ['App del cliente'],
         summary: 'Mi perfil (RF-06)',
-        ...protegido(['cliente']),
+        ...protegido(GRUPO.CLIENTE),
         responses: {
           ...ok('Perfil', {
             allOf: [
@@ -1449,7 +1448,7 @@ export const openapi = {
       put: {
         tags: ['App del cliente'],
         summary: 'Editar mi perfil (mismas reglas que PUT /clientes/{id})',
-        ...protegido(['cliente']),
+        ...protegido(GRUPO.CLIENTE),
         ...cuerpo({
           type: 'object',
           properties: {
@@ -1467,7 +1466,7 @@ export const openapi = {
       get: {
         tags: ['App del cliente'],
         summary: 'Mi foto de perfil',
-        ...protegido(['cliente']),
+        ...protegido(GRUPO.CLIENTE),
         responses: {
           ...ok('Foto', {
             type: 'object',
@@ -1486,7 +1485,7 @@ export const openapi = {
         tags: ['App del cliente'],
         summary: 'Subir o reemplazar la foto',
         description: 'Base64 sin prefijo data:. Máx. 600 KB decodificada (cuerpo hasta 1 MB). El tipo se detecta por los bytes (JPEG, PNG o WebP).',
-        ...protegido(['cliente']),
+        ...protegido(GRUPO.CLIENTE),
         ...cuerpo({ type: 'object', required: ['imagen'], properties: { imagen: { type: 'string', contentEncoding: 'base64' } } }),
         responses: {
           ...ok('Guardada', { type: 'object', properties: { foto_actualizada_en: { type: 'string', format: 'date-time' } } }),
@@ -1498,7 +1497,7 @@ export const openapi = {
       delete: {
         tags: ['App del cliente'],
         summary: 'Quitar la foto',
-        ...protegido(['cliente']),
+        ...protegido(GRUPO.CLIENTE),
         responses: { ...ok('Eliminada', undefined), ...E401, ...E403 }
       }
     },
@@ -1507,7 +1506,7 @@ export const openapi = {
         tags: ['App del cliente'],
         summary: 'Mi carrito guardado en el servidor (RF-13)',
         description: 'En el orden en que se agregaron, con los datos vigentes del producto.',
-        ...protegido(['cliente']),
+        ...protegido(GRUPO.CLIENTE),
         responses: { ...ok('Carrito', ref('Carrito')), ...E401, ...E403 }
       },
       put: {
@@ -1515,7 +1514,7 @@ export const openapi = {
         summary: 'Reemplazar el carrito completo',
         description:
           'Cantidad entera 1–50, sin productos repetidos, máximo 100 productos, todos de la misma sucursal (400 si no, RF-39). Los productos inexistentes se ignoran. El stock se valida al crear el pedido. Responde el carrito guardado (cada producto con su sucursal_id).',
-        ...protegido(['cliente']),
+        ...protegido(GRUPO.CLIENTE),
         ...cuerpo({
           type: 'object',
           required: ['items'],
@@ -1536,7 +1535,7 @@ export const openapi = {
         summary: 'Registrar o renovar el token de notificaciones push (RF-47)',
         description:
           'Token de Firebase Cloud Messaging del teléfono. Se llama al iniciar sesión (si el cliente dio el permiso de notificaciones) y cuando FCM renueva el token. Si el token era de otro cliente, pasa a este (RN-31). Máximo 10 por cliente: al pasar de 10 se borra el que lleva más tiempo sin renovarse. Las notificaciones llevan `data` `{tipo: pedido|pago, pedido_id, estado, ruta: /pedidos/<id>}` y en Android usan el canal `pedidos`.',
-        ...protegido(['cliente']),
+        ...protegido(GRUPO.CLIENTE),
         ...cuerpo({
           type: 'object',
           required: ['token', 'plataforma'],
@@ -1563,7 +1562,7 @@ export const openapi = {
         summary: 'Dejar de recibir notificaciones en este teléfono',
         description:
           'Al cerrar sesión, al desactivar las notificaciones y antes de eliminar la cuenta. Solo borra el token si es del cliente de la sesión; si no existe responde igual 200 (el resultado es el mismo).',
-        ...protegido(['cliente']),
+        ...protegido(GRUPO.CLIENTE),
         ...cuerpo({ type: 'object', required: ['token'], properties: { token: { type: 'string', minLength: 1, maxLength: 255 } } }),
         responses: { ...ok('Eliminado', undefined), ...E400, ...E401, ...E403 }
       }
@@ -1572,7 +1571,7 @@ export const openapi = {
       get: {
         tags: ['App del cliente'],
         summary: 'Descargar mis datos (LOPDP: acceso y portabilidad)',
-        ...protegido(['cliente']),
+        ...protegido(GRUPO.CLIENTE),
         responses: {
           ...ok('Datos', {
             type: 'object',
@@ -1605,7 +1604,7 @@ export const openapi = {
           'correo "eliminado-<id>@eliminado.invalid", telefono null, contraseña aleatoria, datos legales null y marca eliminado_en.',
           'La fila se conserva (los pedidos y pagos la referencian, anónimos). Las sesiones abiertas dejan de valer.'
         ].join(' '),
-        ...protegido(['cliente']),
+        ...protegido(GRUPO.CLIENTE),
         ...cuerpo({
           type: 'object',
           description: 'contrasenia, o id_token si la cuenta no tiene contraseña propia.',

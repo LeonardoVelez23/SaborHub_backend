@@ -53,6 +53,7 @@ import { VERSION_LEGAL } from './legal/documentos.js';
 import { crearPagoTarjetaService } from './services/pagoTarjetaService.js';
 import { crearPasarelaPayphone } from './services/pasarelas/payphone.js';
 import { ahoraLocal } from './utils/reloj.js';
+import { politicas } from './services/politicas.js';
 
 /**
  * Raíz de composición (inversión de dependencias): el único lugar que une
@@ -131,11 +132,12 @@ export const pedidoService = crearPedidoService({
   ...repositorios,
   notificaciones: notificacionService,
   avisos,
+  politicas,
   transacciones,
   reloj: () => ahoraLocal()
 });
 
-export const pagoService = crearPagoService({ ...repositorios, notificaciones: notificacionService });
+export const pagoService = crearPagoService({ ...repositorios, notificaciones: notificacionService, politicas });
 
 export const productoService = crearProductoService({ ...repositorios, avisos });
 
@@ -162,10 +164,11 @@ export const clienteService = crearClienteService({
   afiliacion: afiliacionService,
   otps,
   contrasenias,
-  versionLegal: VERSION_LEGAL
+  versionLegal: VERSION_LEGAL,
+  politicas
 });
 
-export const empleadoService = crearEmpleadoService({ ...repositorios, otps, contrasenias });
+export const empleadoService = crearEmpleadoService({ ...repositorios, otps, contrasenias, politicas });
 
 export const perfilService = crearPerfilService(repositorios);
 
