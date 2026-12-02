@@ -120,6 +120,32 @@ describe('Aislamiento por restaurante y sucursal', () => {
     expect(sube.status).toBe(403);
   });
 
+  it('nadie asigna, quita ni elimina el cargo superadmin por la API, ni el superadmin', async () => {
+    const msg = 'El cargo superadmin solo se asigna desde el servidor';
+    const sa = await crearEmpleado('superadmin', { restaurante_id: null, sucursal_id: null });
+    const otro = await empleadoDe('cajero', A);
+    const admin = await empleadoDe('admin', A);
+    const nuevo = (token, cargo) =>
+      api().post('/api/v1/empleados').set(auth(token)).send({
+        identificacion: `09${Math.floor(Math.random() * 1e8)}`.padEnd(10, '0'),
+        nombres: 'N', apellidos: 'N', correo_electronico: `s${Math.random()}@prueba.test`,
+        contrasenia: 'Clave#123', cargo, sucursal_id: A.id
+      });
+    for (const quien of [sa, admin]) {
+      const token = await login(quien);
+      const crea = await nuevo(token, 'superadmin');
+      expect(crea.status).toBe(403);
+      expect(crea.body.message).toBe(msg);
+      const cambia = await api().put(`/api/v1/empleados/${otro.id}`).set(auth(token)).send({ cargo: 'superadmin' });
+      expect(cambia.status).toBe(403);
+      expect(cambia.body.message).toBe(msg);
+    }
+    const token = await login(sa);
+    expect((await api().put(`/api/v1/empleados/${sa.id}`).set(auth(token)).send({ cargo: 'admin' })).status).toBe(403);
+    expect((await api().delete(`/api/v1/empleados/${sa.id}`).set(auth(token))).status).toBe(403);
+    expect((await api().put(`/api/v1/empleados/${sa.id}`).set(auth(token)).send({ nombres: 'Dueña', cargo: 'superadmin' })).status).toBe(200);
+  });
+
   it('el superadmin ve toda la plataforma', async () => {
     const token = await login(await crearEmpleado('superadmin', { restaurante_id: null, sucursal_id: null }));
     expect(ids(await api().get('/api/v1/pedidos').set(auth(token)))).toEqual([pedidoA.id, pedidoB.id, pedidoC.id].sort());

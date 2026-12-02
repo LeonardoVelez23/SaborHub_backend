@@ -115,6 +115,26 @@ npm test
 
 Otra base: `TEST_DATABASE_URL=postgres://.../algo_test npm test` (el nombre debe terminar en `_test`).
 
+## Superadmin de la plataforma
+
+Hay un solo superadmin (la cuenta de la dueña). La API nunca asigna, quita ni elimina ese cargo (403): se hace desde el servidor, con el correo como argumento:
+
+```bash
+railway run -- npm run superadmin -- <correo>
+```
+
+Si el correo es de un empleado, le pone el cargo `superadmin` (sin restaurante ni sucursal); si no existe, lo crea pidiendo nombres, apellidos, identificación y contraseña (sin eco). Lista los superadmins actuales y pide confirmación (s/N) antes de escribir. Si ya hay otro, no toca a nadie: con `--unico` lo pasa al cargo `admin` sin sucursal (queda sin acceso a datos hasta que se reubique). `--si` omite la confirmación.
+
+## Control de acceso (RBAC multi-tenant)
+
+RBAC jerárquico multi-tenant con reglas contextuales (DERCAS 7.4, RN-21, RN-24, RN-44, RN-58):
+
+- **Rol**: cada ruta declara sus roles con `restrictTo(GRUPO.X)` (`src/utils/roles.js`); `tests/unit/rutasRoles.test.js` compara las rutas con `tests/unit/__fixtures__/rutas-roles.json` y falla si un permiso cambia.
+- **Reglas finas**: `puede(usuario, acción, contexto)` en `src/services/politicas.js` (mesero solo entrega listos, cliente solo ve lo suyo, etc.); un permiso nuevo es una fila de la tabla.
+- **Alcance**: el cargo fija el nivel (plataforma, restaurante o sucursal) y `src/repositories/alcance.js` lo aplica en un solo lugar; fuera del alcance, 404. Rol y cargo se leen de la base en cada petición.
+- **Superadmin único**: solo con `npm run superadmin -- <correo>` (sección anterior); la API nunca lo asigna.
+- Pruebas: `tests/aislamiento.test.js`, `tests/unit/politicas.test.js`, `tests/unit/superadminService.test.js`.
+
 ## Ejecutar el proyecto
 
 ### Modo desarrollo

@@ -1110,7 +1110,7 @@ export const openapi = {
         tags: ['Usuarios'],
         summary: 'Crear empleado',
         description:
-          'Queda en la sucursal del administrador que lo crea; admin_restaurante y superadmin indican sucursal_id (o restaurante_id para un admin_restaurante). Nadie asigna un cargo con más alcance que el suyo (403, RN-24).',
+          'Queda en la sucursal del administrador que lo crea; admin_restaurante y superadmin indican sucursal_id (o restaurante_id para un admin_restaurante). Nadie asigna un cargo con más alcance que el suyo (403, RN-24). El cargo `superadmin` no se asigna por la API (403, ni siquiera un superadmin): solo desde el servidor con `npm run superadmin`.',
         'x-reglas': ['RN-18', 'RN-21', 'RN-24'],
         ...protegido(GRUPO.ADMIN),
         ...cuerpo({
@@ -1144,7 +1144,7 @@ export const openapi = {
         tags: ['Usuarios'],
         summary: 'Editar empleado',
         description:
-          'No admin: solo su perfil y sin cambiar cargo ni turno (403). Cambiar la contraseña exige `otp`, salvo el admin cambiando la de otro.',
+          'No admin: solo su perfil y sin cambiar cargo ni turno (403). Cambiar la contraseña exige `otp`, salvo el admin cambiando la de otro. Nadie cambia el cargo a `superadmin` ni se lo quita al superadmin por la API (403).',
         ...protegido(GRUPO.PERSONAL),
         ...cuerpo({ allOf: [ref('Empleado'), { type: 'object', properties: { contrasenia: ref('Contrasenia'), otp: { type: 'string' } } }] }),
         responses: { ...ok('Actualizado', ref('Empleado')), ...E400, ...E401, ...E403, ...E404 }
@@ -1152,6 +1152,7 @@ export const openapi = {
       delete: {
         tags: ['Usuarios'],
         summary: 'Eliminar empleado',
+        description: 'El superadmin de la plataforma no se elimina por la API (403).',
         ...protegido(GRUPO.ADMIN),
         responses: { ...ok('Eliminado', undefined), ...E400, ...E401, ...E403, ...E404 }
       }
