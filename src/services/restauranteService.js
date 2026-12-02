@@ -123,6 +123,12 @@ export const crearRestauranteService = ({ restaurantes, avisos = SIN_AVISOS }) =
  * restaurante) y el administrador de restaurante (en el suyo), con su
  * ubicación. El admin de una sucursal solo cambia su teléfono y horario.
  */
+/** Niveles que crean sucursales → de qué restaurante. Un nivel nuevo es una entrada. */
+export const RESTAURANTE_AL_CREAR_SUCURSAL = Object.freeze({
+  plataforma: (_alcance, entrada) => entrada.restaurante_id,
+  restaurante: (alcance) => alcance.restauranteId
+});
+
 export const crearSucursalService = ({ sucursales, reloj, avisos = SIN_AVISOS }) => {
   const nivel = (usuario) => alcanceDe(usuario).nivel;
 
@@ -170,10 +176,9 @@ export const crearSucursalService = ({ sucursales, reloj, avisos = SIN_AVISOS })
 
     crear: async (usuario, entrada) => {
       const alcance = alcanceDe(usuario);
-      if (!['plataforma', 'restaurante'].includes(alcance.nivel)) {
-        throw new ErrorNegocio('Solo el administrador del restaurante crea sucursales', 403);
-      }
-      const restauranteId = alcance.nivel === 'restaurante' ? alcance.restauranteId : entrada.restaurante_id;
+      const restauranteDe = RESTAURANTE_AL_CREAR_SUCURSAL[alcance.nivel];
+      if (!restauranteDe) throw new ErrorNegocio('Solo el administrador del restaurante crea sucursales', 403);
+      const restauranteId = restauranteDe(alcance, entrada);
       if (!restauranteId || !(await sucursales.restauranteExiste(restauranteId))) {
         throw new ErrorNegocio('restaurante_id es obligatorio: indica de qué restaurante');
       }

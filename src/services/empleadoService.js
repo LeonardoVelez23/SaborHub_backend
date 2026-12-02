@@ -36,6 +36,24 @@ const comprobarNivel = (usuario, cargo, nivelDeCargo) => {
   }
 };
 
+/** Nivel del cargo → dónde queda el empleado. Un nivel nuevo es una entrada. */
+export const UBICACION_POR_NIVEL = Object.freeze({
+  plataforma: async () => ({ restaurante_id: null, sucursal_id: null }),
+  restaurante: async ({ usuario, sucursales, restaurante_id, actual }) => {
+    const alcance = alcanceDe(usuario);
+    const restauranteId =
+      alcance.nivel === 'restaurante' ? alcance.restauranteId : restaurante_id ?? actual.restaurante_id;
+    if (!restauranteId || !(await sucursales.restauranteExiste(restauranteId))) {
+      throw new ErrorNegocio('restaurante_id es obligatorio: indica de qué restaurante');
+    }
+    return { restaurante_id: restauranteId, sucursal_id: null };
+  },
+  sucursal: async ({ usuario, sucursales, sucursal_id, actual }) => {
+    const sucursal = await sucursalParaEscribir(usuario, sucursal_id ?? actual.sucursal_id, sucursales);
+    return { restaurante_id: sucursal.restaurante_id, sucursal_id: sucursal.id };
+  }
+});
+
 /** El propio perfil se ve siempre; el de otros, si está en el alcance. */
 const alcanceSobre = (usuario, id) => (String(usuario.id) === String(id) ? SIN_FILTRO : alcanceDe(usuario));
 
@@ -56,18 +74,9 @@ export const crearEmpleadoService = ({
    */
   const ubicacion = async (usuario, cargo, { sucursal_id, restaurante_id }, actual = {}) => {
     const nivel = nivelDeCargo(cargo);
-    if (nivel === 'plataforma') return { restaurante_id: null, sucursal_id: null };
-    const alcance = alcanceDe(usuario);
-    if (nivel === 'restaurante') {
-      const restauranteId =
-        alcance.nivel === 'restaurante' ? alcance.restauranteId : restaurante_id ?? actual.restaurante_id;
-      if (!restauranteId || !(await sucursales.restauranteExiste(restauranteId))) {
-        throw new ErrorNegocio('restaurante_id es obligatorio: indica de qué restaurante');
-      }
-      return { restaurante_id: restauranteId, sucursal_id: null };
-    }
-    const sucursal = await sucursalParaEscribir(usuario, sucursal_id ?? actual.sucursal_id, sucursales);
-    return { restaurante_id: sucursal.restaurante_id, sucursal_id: sucursal.id };
+    const estrategia = UBICACION_POR_NIVEL[nivel];
+    if (!estrategia) throw new TypeError(`Nivel de cargo desconocido: ${nivel}`);
+    return estrategia({ usuario, sucursales, sucursal_id, restaurante_id, actual });
   };
 
   return {

@@ -15,15 +15,29 @@ export const SIN_FILTRO = Object.freeze({ nivel: 'plataforma', publico: true });
 
 const NINGUNO = Object.freeze({ nivel: 'ninguno' });
 
+/** Nivel → alcance del usuario. Un nivel nuevo es una entrada. */
+export const CONSTRUCTORES_ALCANCE = Object.freeze({
+  plataforma: () => ({ nivel: 'plataforma' }),
+  restaurante: (usuario) =>
+    usuario.restaurante_id ? { nivel: 'restaurante', restauranteId: usuario.restaurante_id } : NINGUNO,
+  sucursal: (usuario) =>
+    usuario?.sucursal_id ? { nivel: 'sucursal', sucursalId: usuario.sucursal_id } : NINGUNO
+});
+
 /** Alcance del usuario de la sesión (personal). */
 export const alcanceDe = (usuario) => {
   const nivel = usuario?.nivel ?? 'sucursal';
-  if (nivel === 'plataforma') return { nivel };
-  if (nivel === 'restaurante') {
-    return usuario.restaurante_id ? { nivel, restauranteId: usuario.restaurante_id } : NINGUNO;
-  }
-  return usuario?.sucursal_id ? { nivel: 'sucursal', sucursalId: usuario.sucursal_id } : NINGUNO;
+  const construir = CONSTRUCTORES_ALCANCE[nivel];
+  if (!construir) throw new TypeError(`Nivel de alcance desconocido: ${nivel}`);
+  return construir(usuario);
 };
+
+/** Id de sucursal donde escribe cada nivel (el de sucursal, la suya; el resto, la pedida). */
+export const SUCURSAL_DE_ESCRITURA = Object.freeze({
+  sucursal: (alcance) => alcance.sucursalId,
+  restaurante: (_alcance, pedida) => pedida,
+  plataforma: (_alcance, pedida) => pedida
+});
 
 /**
  * Sucursal donde escribe el personal: la suya, o (administrador de
@@ -35,7 +49,7 @@ export const sucursalParaEscribir = async (usuario, sucursalPedida, sucursales) 
   if (alcance.nivel === 'ninguno') {
     throw new ErrorNegocio('Tu usuario no tiene una sucursal asignada', 403);
   }
-  const id = alcance.nivel === 'sucursal' ? alcance.sucursalId : sucursalPedida;
+  const id = SUCURSAL_DE_ESCRITURA[alcance.nivel](alcance, sucursalPedida);
   if (id === undefined || id === null || id === '') {
     throw new ErrorNegocio('sucursal_id es obligatorio: indica en qué sucursal');
   }

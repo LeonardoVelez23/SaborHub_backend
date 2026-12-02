@@ -18,36 +18,48 @@ const exigir = (alcance) => {
   return alcance;
 };
 
-/** Filas con columna `sucursal_id` (categorías, productos, pedidos). */
-export const filtroSucursal = (alcance, columna = 'sucursal_id') => {
-  const { nivel, sucursalId, restauranteId } = exigir(alcance);
-  if (nivel === 'plataforma') return {};
-  if (nivel === 'sucursal') return { [columna]: entero(sucursalId) };
-  if (nivel === 'restaurante') {
-    return {
-      [columna]: { [Op.in]: literal(`(SELECT id FROM "Sucursales" WHERE restaurante_id = ${entero(restauranteId)})`) }
-    };
-  }
-  return { [columna]: null }; // ninguno: la columna es NOT NULL, no coincide nada
+/**
+ * Cada filtro es una tabla `nivel → función(alcance, columna)`: un nivel nuevo
+ * es una entrada, no un `if` más. Un nivel que no está en la tabla falla.
+ */
+const aplicar = (tabla, alcance, ...extra) => {
+  const { nivel } = exigir(alcance);
+  const estrategia = tabla[nivel];
+  if (!estrategia) throw new TypeError(`Nivel de alcance desconocido: ${nivel}`);
+  return estrategia(alcance, ...extra);
 };
+
+export const FILTROS_SUCURSAL = Object.freeze({
+  plataforma: () => ({}),
+  sucursal: ({ sucursalId }, columna) => ({ [columna]: entero(sucursalId) }),
+  restaurante: ({ restauranteId }, columna) => ({
+    [columna]: { [Op.in]: literal(`(SELECT id FROM "Sucursales" WHERE restaurante_id = ${entero(restauranteId)})`) }
+  }),
+  ninguno: (_alcance, columna) => ({ [columna]: null }) // la columna es NOT NULL: no coincide nada
+});
+
+export const FILTROS_DE_SUCURSALES = Object.freeze({
+  plataforma: () => ({}),
+  sucursal: ({ sucursalId }) => ({ id: entero(sucursalId) }),
+  restaurante: ({ restauranteId }) => ({ restaurante_id: entero(restauranteId) }),
+  ninguno: () => ({ id: null })
+});
+
+export const FILTROS_EMPLEADOS = Object.freeze({
+  plataforma: () => ({}),
+  sucursal: ({ sucursalId }) => ({ sucursal_id: entero(sucursalId) }),
+  restaurante: ({ restauranteId }) => ({ restaurante_id: entero(restauranteId) }),
+  ninguno: () => ({ id: null })
+});
+
+/** Filas con columna `sucursal_id` (categorías, productos, pedidos). */
+export const filtroSucursal = (alcance, columna = 'sucursal_id') => aplicar(FILTROS_SUCURSAL, alcance, columna);
 
 /** La tabla Sucursales misma. */
-export const filtroDeSucursales = (alcance) => {
-  const { nivel, sucursalId, restauranteId } = exigir(alcance);
-  if (nivel === 'plataforma') return {};
-  if (nivel === 'sucursal') return { id: entero(sucursalId) };
-  if (nivel === 'restaurante') return { restaurante_id: entero(restauranteId) };
-  return { id: null };
-};
+export const filtroDeSucursales = (alcance) => aplicar(FILTROS_DE_SUCURSALES, alcance);
 
 /** Empleados (tienen restaurante_id y sucursal_id propios). */
-export const filtroEmpleados = (alcance) => {
-  const { nivel, sucursalId, restauranteId } = exigir(alcance);
-  if (nivel === 'plataforma') return {};
-  if (nivel === 'sucursal') return { sucursal_id: entero(sucursalId) };
-  if (nivel === 'restaurante') return { restaurante_id: entero(restauranteId) };
-  return { id: null };
-};
+export const filtroEmpleados = (alcance) => aplicar(FILTROS_EMPLEADOS, alcance);
 
 /**
  * `where` de una fila por id dentro del alcance. El filtro va en un AND
