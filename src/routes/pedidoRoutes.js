@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { getAllPedidos, getPedidoById, createPedido, updatePedido, deletePedido, getPedidoStats, getMisPedidos } from '../controllers/pedidoController.js';
+import { getAllPedidos, getPedidoById, createPedido, updatePedido, deletePedido, getMisPedidos } from '../controllers/pedidoController.js';
+import { getPedidoStats } from '../controllers/estadisticasController.js';
 import { verifyToken, restrictTo } from '../middlewares/authMiddleware.js';
 import { GRUPO } from '../utils/roles.js';
 

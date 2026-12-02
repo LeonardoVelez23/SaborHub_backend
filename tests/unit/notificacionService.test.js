@@ -72,6 +72,7 @@ describe('Pago con tarjeta aprobado (retorno de la pasarela)', () => {
       pasarela: {
         nombre: 'Falsa',
         configurada: () => true,
+        esUrlPermitida: () => true,
         preparar: async ({ referencia }) => ({ urlPago: `https://p.test/${referencia}` }),
         confirmar: async ({ referencia }) => ({ aprobada: true, referencia, centavos: 600, transaccionId: 5 })
       },

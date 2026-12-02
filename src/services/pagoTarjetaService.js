@@ -90,6 +90,9 @@ export const crearPagoTarjetaService = ({
   };
 
   return {
+    /** ¿Se puede abrir esta URL de pago? Solo páginas de la pasarela configurada. */
+    esUrlDePago: (url) => pasarela.esUrlPermitida(url),
+
     preparar: async (pedidoId, clienteId) => {
       if (!pasarela.configurada()) {
         throw new ErrorNegocio('El pago con tarjeta no está disponible por ahora. Puedes pagar en caja.', 503);

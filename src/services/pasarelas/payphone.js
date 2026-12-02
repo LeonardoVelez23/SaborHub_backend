@@ -49,6 +49,8 @@ export const crearPasarelaPayphone = (ajustes, { fetch: llamarHttp = (...a) => g
     // El StoreID es opcional: sin él, Payphone usa la tienda del Token.
     configurada: () => Boolean(ajustes.token && ajustes.responseUrl),
 
+    esUrlPermitida: (url) => esUrlDePayphone(url),
+
     /** El enlace vence a los 10 minutos y debe abrirse en el navegador. */
     preparar: async ({ referencia, centavos, descripcion }) => {
       const cancelacion = new URL(ajustes.responseUrl);

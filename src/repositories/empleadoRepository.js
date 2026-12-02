@@ -15,6 +15,9 @@ export const crearEmpleadoRepository = (m) => ({
   /** Solo si está en el alcance (SIN_FILTRO para el propio perfil). */
   buscar: (id, alcance) => m.Empleado.findOne({ where: porId(id, filtroEmpleados(alcance)) }),
 
+  /** Sin filtro de alcance, dentro de una transacción (el pedido valida la sucursal). */
+  porIdEnTransaccion: (id, t) => m.Empleado.findByPk(id, { transaction: t }),
+
   buscarSinContrasenia: (id, alcance) =>
     m.Empleado.findOne({ where: porId(id, filtroEmpleados(alcance)), attributes: SIN_CONTRASENIA }),
 

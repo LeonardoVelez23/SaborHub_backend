@@ -14,6 +14,15 @@ export const crearClienteRepository = (m) => ({
 
   buscar: (id) => m.Cliente.findByPk(id),
 
+  /** Dentro de una transacción (los pedidos lo leen así). */
+  porIdEnTransaccion: (id, t) => m.Cliente.findByPk(id, { transaction: t }),
+
+  /** Cliente genérico de los pedidos presenciales sin datos (RN-38). */
+  consumidorFinal: (t) => m.Cliente.findOne({ where: { es_consumidor_final: true }, transaction: t }),
+
+  /** Total de clientes registrados (dashboard), sin el consumidor final. */
+  contarRegistrados: () => m.Cliente.count({ where: { es_consumidor_final: false } }),
+
   buscarSinContrasenia: (id) => m.Cliente.findByPk(id, { attributes: SIN_CONTRASENIA }),
 
   /** Con la fecha de su foto de perfil (`foto.updatedAt`), si tiene. */

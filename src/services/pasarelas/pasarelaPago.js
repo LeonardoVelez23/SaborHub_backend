@@ -12,11 +12,13 @@
  * - `confirmar({id, referencia})` → `{aprobada, referencia, centavos,
  *   transaccionId, autorizacion}`: consulta el resultado en la pasarela.
  *   El backend nunca confía en lo que diga el navegador.
+ * - `esUrlPermitida(url)`: boolean. Solo se redirige al cliente a páginas
+ *   de la pasarela (evita una redirección abierta en /pagos/.../ir).
  *
  * Los montos van en centavos (enteros). Errores de red o de la pasarela:
  * lanzar cualquier Error; el servicio responde 502.
  */
-const METODOS = ['configurada', 'preparar', 'confirmar'];
+const METODOS = ['configurada', 'preparar', 'confirmar', 'esUrlPermitida'];
 
 /** Falla al arrancar si `pasarela` no cumple el contrato. */
 export const comprobarPasarela = (pasarela) => {

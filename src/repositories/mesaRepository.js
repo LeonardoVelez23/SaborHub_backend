@@ -36,6 +36,9 @@ export const crearMesaRepository = (m) => ({
   /** Una mesa dentro del alcance del personal (o null). */
   buscar: (id, alcance) => m.Mesa.findOne({ where: porId(id, filtroSucursal(alcance)) }),
 
+  /** Sin filtro de alcance, dentro de una transacción (el pedido valida la sucursal). */
+  porIdEnTransaccion: (id, t) => m.Mesa.findByPk(id, { transaction: t }),
+
   crear: (datos) => sinDuplicados(() => m.Mesa.create(datos)),
 
   actualizar: (mesa, datos) => sinDuplicados(() => mesa.update(datos)),

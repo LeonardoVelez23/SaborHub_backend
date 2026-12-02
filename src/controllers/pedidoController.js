@@ -60,13 +60,3 @@ export const deletePedido = async (req, res, next) => {
     next(error);
   }
 };
-
-export const getPedidoStats = async (req, res, next) => {
-  try {
-    const { desde, hasta } = req.query;
-    const data = await pedidoService.estadisticas(req.user, { desde, hasta });
-    res.status(200).json({ success: true, data });
-  } catch (error) {
-    next(error);
-  }
-};

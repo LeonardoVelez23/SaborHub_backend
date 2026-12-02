@@ -6,13 +6,11 @@ import { SIN_AVISOS } from './avisoCatalogoService.js';
 import { SIN_FILTRO, alcanceDe, sucursalDeProductos } from './alcance.js';
 import { abiertaEn } from './horario.js';
 import {
-  ESTADOS,
   ESTADOS_CON_RESPONSABLE,
   ESTADOS_ELIMINABLES,
   agruparDetalles,
   calcularLineas,
   cantidadesDeLineas,
-  esFechaValida,
   estadoPagoAlCancelar,
   validarCambioDeMesero,
   validarModalidad,
@@ -30,7 +28,10 @@ export const crearPedidoService = ({
   pedidos,
   productos,
   pagos,
-  personas,
+  clientes,
+  mesas,
+  empleados,
+  carritos,
   sucursales,
   afiliacion,
   transacciones,
@@ -45,7 +46,7 @@ export const crearPedidoService = ({
   /** null/'' → sin empleado; un id → debe existir y ser de la sucursal del pedido. */
   const empleadoValido = async (id, campo, sucursalId, t) => {
     if (id === undefined || id === null || id === '') return null;
-    const empleado = await personas.empleado(id, t);
+    const empleado = await empleados.porIdEnTransaccion(id, t);
     if (!empleado || empleado.sucursal_id !== sucursalId) {
       throw new ErrorNegocio(`El empleado indicado en ${campo} no existe`);
     }
@@ -78,7 +79,7 @@ export const crearPedidoService = ({
       throw new ErrorNegocio('Solo los pedidos presenciales del personal llevan mesa');
     }
     const id = Number(mesaId);
-    const mesa = Number.isInteger(id) && id > 0 ? await personas.mesa(id, t) : null;
+    const mesa = Number.isInteger(id) && id > 0 ? await mesas.porIdEnTransaccion(id, t) : null;
     if (!mesa || mesa.sucursal_id !== sucursalId) {
       throw new ErrorNegocio('La mesa indicada no existe en esta sucursal');
     }
@@ -92,16 +93,16 @@ export const crearPedidoService = ({
    * (RN-38).
    */
   const clienteDelPedido = async ({ usuario, deCliente, clienteId, modalidad }, t) => {
-    if (deCliente) return personas.cliente(usuario.id, t);
+    if (deCliente) return clientes.porIdEnTransaccion(usuario.id, t);
     if (clienteId === undefined || clienteId === null || clienteId === '') {
       if (modalidad !== 'presencial') {
         throw new ErrorNegocio('cliente_id es obligatorio para registrar un pedido a nombre de un cliente');
       }
-      const consumidorFinal = await personas.consumidorFinal(t);
+      const consumidorFinal = await clientes.consumidorFinal(t);
       if (!consumidorFinal) throw new ErrorNegocio('No está configurado el consumidor final', 500);
       return consumidorFinal;
     }
-    const cliente = await personas.cliente(clienteId, t);
+    const cliente = await clientes.porIdEnTransaccion(clienteId, t);
     if (cliente?.es_consumidor_final && modalidad !== 'presencial') {
       throw new ErrorNegocio('El consumidor final solo se usa en pedidos presenciales');
     }
@@ -220,7 +221,7 @@ export const crearPedidoService = ({
           t
         );
         await pedidos.crearDetalles(pedido.id, lineas, t);
-        if (deCliente) await personas.vaciarCarrito(cliente.id, t);
+        if (deCliente) await carritos.vaciar(cliente.id, t);
         return { pedidoId: pedido.id, sucursalId };
       });
       // Ya confirmado: el stock bajó, el menú de la sucursal cambió.
@@ -316,46 +317,6 @@ export const crearPedidoService = ({
         return devuelveStock ? pedido.sucursal_id : null;
       });
       if (devuelto) avisos.sucursal(devuelto);
-    },
-
-    /** Dashboard (RF-29 a RF-33); fechas opcionales AAAA-MM-DD. */
-    /** Solo del alcance de quien las pide (RF-41). */
-    estadisticas: async (usuario, { desde, hasta } = {}) => {
-      if (!esFechaValida(desde) || !esFechaValida(hasta)) {
-        throw new ErrorNegocio('Parámetros de fecha inválidos. Formato esperado YYYY-MM-DD');
-      }
-      const rango = { desde, hasta, alcance: alcanceDe(usuario) };
-
-      const totalOrders = await pedidos.contar(rango);
-      const totalRevenue = await pedidos.ingresos(rango);
-      // Sin rango de fechas. El superadmin ve los clientes de la plataforma;
-      // el resto, los que pidieron en su alcance (RN-21).
-      const totalClients =
-        rango.alcance.nivel === 'plataforma'
-          ? await personas.contarClientes()
-          : await pedidos.contarClientes(rango.alcance);
-
-      const orderStatusDistribution = Object.fromEntries(ESTADOS.map((e) => [e, 0]));
-      for (const { valor, cantidad } of await pedidos.contarPorColumna('estado', rango)) {
-        orderStatusDistribution[valor] = cantidad;
-      }
-
-      const modalityDistribution = { presencial: 0, 'en línea': 0, desconocida: 0 };
-      for (const { valor, cantidad } of await pedidos.contarPorColumna('modalidad', rango)) {
-        if (valor === 'presencial' || valor === 'en línea') modalityDistribution[valor] = cantidad;
-        else modalityDistribution.desconocida += cantidad;
-      }
-
-      const popularProducts = await pedidos.masVendidos(rango, 5);
-
-      return {
-        totalOrders,
-        totalRevenue,
-        totalClients,
-        orderStatusDistribution,
-        modalityDistribution,
-        popularProducts
-      };
     }
   };
 };

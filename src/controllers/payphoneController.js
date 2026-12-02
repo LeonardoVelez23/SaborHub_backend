@@ -2,7 +2,6 @@ import { randomBytes } from 'node:crypto';
 import { config } from '../config/env.js';
 import { pagoTarjetaService } from '../dependencias.js';
 import { RETORNO } from '../services/pagoTarjetaService.js';
-import { esUrlDePayphone } from '../services/pasarelas/payphone.js';
 import { paginaIrAPago, paginaResultadoPago } from '../legal/paginaPago.js';
 
 /**
@@ -106,7 +105,7 @@ export const retornoPayphone = async (req, res, next) => {
  */
 export const irAPagoPayphone = (req, res) => {
   const { u } = req.query;
-  if (typeof u !== 'string' || !esUrlDePayphone(u)) {
+  if (typeof u !== 'string' || !pagoTarjetaService.esUrlDePago(u)) {
     return responderPagina(res, 400, {
       tipo: 'error',
       titulo: 'Enlace de pago no válido',

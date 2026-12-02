@@ -1,6 +1,6 @@
 import { ErrorNegocio } from '../errors/ErrorNegocio.js';
 import { RegistroDuplicado } from '../errors/RegistroDuplicado.js';
-import { nivelDeCargo } from '../utils/roles.js';
+import { nivelDeCargo as nivelPorDefecto } from '../utils/roles.js';
 import { politicas as politicasBase } from './politicas.js';
 import { SIN_FILTRO, alcanceDe, sucursalParaEscribir } from './alcance.js';
 import { cambioDeContrasenia, comprobarDuenio, opcional, sinContrasenia, validarPolitica } from './cuentas.js';
@@ -29,7 +29,7 @@ const ORDEN_NIVEL = { ninguno: 0, sucursal: 1, restaurante: 2, plataforma: 3 };
  * superadmins y solo él o un administrador de restaurante crean
  * administradores de restaurante.
  */
-const comprobarNivel = (usuario, cargo) => {
+const comprobarNivel = (usuario, cargo, nivelDeCargo) => {
   const propio = alcanceDe(usuario).nivel;
   if (ORDEN_NIVEL[nivelDeCargo(cargo)] > ORDEN_NIVEL[propio]) {
     throw new ErrorNegocio('No puedes asignar un cargo con más alcance que el tuyo', 403);
@@ -40,7 +40,14 @@ const comprobarNivel = (usuario, cargo) => {
 const alcanceSobre = (usuario, id) => (String(usuario.id) === String(id) ? SIN_FILTRO : alcanceDe(usuario));
 
 /** Personal del restaurante (RF-06, RF-07, RF-40). `usuario` es el de la sesión. */
-export const crearEmpleadoService = ({ empleados, sucursales, otps, contrasenias, politicas = politicasBase }) => {
+export const crearEmpleadoService = ({
+  empleados,
+  sucursales,
+  otps,
+  contrasenias,
+  politicas = politicasBase,
+  nivelDeCargo = nivelPorDefecto
+}) => {
   /**
    * Restaurante y sucursal de un empleado con `cargo`: la sucursal indicada
    * (solo si quien asigna tiene alcance mayor que una sucursal) o la de
@@ -86,7 +93,7 @@ export const crearEmpleadoService = ({ empleados, sucursales, otps, contrasenias
         );
       }
       validarPolitica(contrasenia);
-      comprobarNivel(usuario, cargo);
+      comprobarNivel(usuario, cargo, nivelDeCargo);
       const lugar = await ubicacion(usuario, cargo, datos);
 
       const empleado = await unico(async () =>
@@ -121,7 +128,7 @@ export const crearEmpleadoService = ({ empleados, sucursales, otps, contrasenias
           throw new ErrorNegocio('Solo el administrador puede cambiar el cargo o el turno de trabajo', 403);
         }
       }
-      if (cambiaCargo) comprobarNivel(usuario, nuevoCargo);
+      if (cambiaCargo) comprobarNivel(usuario, nuevoCargo, nivelDeCargo);
 
       // Cambiar de sucursal (RN-24): solo con alcance mayor que una sucursal.
       const mueve = datos.sucursal_id !== undefined && alcanceDe(usuario).nivel !== 'sucursal';

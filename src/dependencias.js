@@ -11,7 +11,6 @@ import { crearEmpleadoRepository } from './repositories/empleadoRepository.js';
 import { crearFotoPerfilRepository } from './repositories/fotoPerfilRepository.js';
 import { crearPrivacidadRepository } from './repositories/privacidadRepository.js';
 import { crearPagoRepository } from './repositories/pagoRepository.js';
-import { crearPersonasRepository } from './repositories/personasRepository.js';
 import { crearTransaccionPagoRepository } from './repositories/transaccionPagoRepository.js';
 import { crearCuentaRepository } from './repositories/cuentaRepository.js';
 import { crearCredencialRepository } from './repositories/credencialRepository.js';
@@ -33,6 +32,7 @@ import { crearMesaService } from './services/mesaService.js';
 import { crearAfiliacionService } from './services/afiliacionService.js';
 import { crearRestauranteService, crearSucursalService } from './services/restauranteService.js';
 import { crearPedidoService } from './services/pedidoService.js';
+import { crearEstadisticasService } from './services/estadisticasService.js';
 import { crearPagoService } from './services/pagoService.js';
 import { crearProductoService } from './services/productoService.js';
 import { crearCategoriaService } from './services/categoriaService.js';
@@ -73,7 +73,6 @@ const repositorios = {
   fotos: crearFotoPerfilRepository(modelos),
   privacidad: crearPrivacidadRepository(modelos),
   pagos: crearPagoRepository(modelos),
-  personas: crearPersonasRepository(modelos),
   intentos: crearTransaccionPagoRepository(modelos),
   cuentas: crearCuentaRepository(modelos),
   credenciales: crearCredencialRepository(modelos),
@@ -113,7 +112,8 @@ const avisos = crearAvisoCatalogoService({
 
 /** Ingreso con Google o Apple (RF-49 a RF-51, RN-32 a RN-34). */
 export const socialService = crearSocialService({
-  ...repositorios,
+  identidades: repositorios.identidades,
+  clientes: repositorios.clientes,
   verificador: crearVerificadorIdentidad({ firebase }),
   contrasenias,
   transacciones,
@@ -122,14 +122,25 @@ export const socialService = crearSocialService({
 });
 
 /** Teléfonos que reciben las notificaciones (RF-47). */
-export const dispositivoService = crearDispositivoService(repositorios);
+export const dispositivoService = crearDispositivoService({ dispositivos: repositorios.dispositivos });
 
 /** Clientes por restaurante (DERCAS 12, RF-43 a RF-45). */
-export const afiliacionService = crearAfiliacionService({ ...repositorios, versionLegal: VERSION_LEGAL });
+export const afiliacionService = crearAfiliacionService({
+  afiliaciones: repositorios.afiliaciones,
+  restaurantes: repositorios.restaurantes,
+  versionLegal: VERSION_LEGAL
+});
 
 export const pedidoService = crearPedidoService({
   afiliacion: afiliacionService,
-  ...repositorios,
+  pedidos: repositorios.pedidos,
+  productos: repositorios.productos,
+  pagos: repositorios.pagos,
+  clientes: repositorios.clientes,
+  mesas: repositorios.mesas,
+  empleados: repositorios.empleados,
+  carritos: repositorios.carritos,
+  sucursales: repositorios.sucursales,
   notificaciones: notificacionService,
   avisos,
   politicas,
@@ -137,11 +148,31 @@ export const pedidoService = crearPedidoService({
   reloj: () => ahoraLocal()
 });
 
-export const pagoService = crearPagoService({ ...repositorios, notificaciones: notificacionService, politicas });
+/** Dashboard (RF-29 a RF-33). */
+export const estadisticasService = crearEstadisticasService({
+  pedidos: repositorios.pedidos,
+  clientes: repositorios.clientes
+});
 
-export const productoService = crearProductoService({ ...repositorios, avisos });
+export const pagoService = crearPagoService({
+  pagos: repositorios.pagos,
+  pedidos: repositorios.pedidos,
+  notificaciones: notificacionService,
+  politicas
+});
 
-export const categoriaService = crearCategoriaService({ ...repositorios, avisos });
+export const productoService = crearProductoService({
+  productos: repositorios.productos,
+  categorias: repositorios.categorias,
+  sucursales: repositorios.sucursales,
+  avisos
+});
+
+export const categoriaService = crearCategoriaService({
+  categorias: repositorios.categorias,
+  sucursales: repositorios.sucursales,
+  avisos
+});
 
 export const pagoTarjetaService = crearPagoTarjetaService({
   pasarela,
@@ -160,7 +191,7 @@ export const pagoTarjetaService = crearPagoTarjetaService({
 });
 
 export const clienteService = crearClienteService({
-  ...repositorios,
+  clientes: repositorios.clientes,
   afiliacion: afiliacionService,
   otps,
   contrasenias,
@@ -168,12 +199,28 @@ export const clienteService = crearClienteService({
   politicas
 });
 
-export const empleadoService = crearEmpleadoService({ ...repositorios, otps, contrasenias, politicas });
+export const empleadoService = crearEmpleadoService({
+  empleados: repositorios.empleados,
+  sucursales: repositorios.sucursales,
+  otps,
+  contrasenias,
+  politicas,
+  nivelDeCargo
+});
 
-export const perfilService = crearPerfilService(repositorios);
+export const perfilService = crearPerfilService({
+  clientes: repositorios.clientes,
+  fotos: repositorios.fotos,
+  identidades: repositorios.identidades
+});
 
 export const privacidadService = crearPrivacidadService({
-  ...repositorios,
+  clientes: repositorios.clientes,
+  fotos: repositorios.fotos,
+  privacidad: repositorios.privacidad,
+  afiliaciones: repositorios.afiliaciones,
+  dispositivos: repositorios.dispositivos,
+  identidades: repositorios.identidades,
   contrasenias,
   transacciones,
   // Cuenta sin contraseña propia: se confirma volviendo a entrar con el proveedor (RN-33).
@@ -196,13 +243,21 @@ export const authService = crearAuthService({
       : null
 });
 
-export const biometricoService = crearBiometricoService({ ...repositorios, emitirToken });
+export const biometricoService = crearBiometricoService({
+  credenciales: repositorios.credenciales,
+  clientes: repositorios.clientes,
+  emitirToken
+});
 
-export const carritoService = crearCarritoService({ ...repositorios, transacciones });
+export const carritoService = crearCarritoService({ carritos: repositorios.carritos, transacciones });
 
-export const restauranteService = crearRestauranteService({ ...repositorios, avisos });
+export const restauranteService = crearRestauranteService({ restaurantes: repositorios.restaurantes, avisos });
 
 /** Mesas de la sucursal (DERCAS M9). */
-export const mesaService = crearMesaService(repositorios);
+export const mesaService = crearMesaService({ mesas: repositorios.mesas, sucursales: repositorios.sucursales });
 
-export const sucursalService = crearSucursalService({ ...repositorios, avisos, reloj: () => ahoraLocal() });
+export const sucursalService = crearSucursalService({
+  sucursales: repositorios.sucursales,
+  avisos,
+  reloj: () => ahoraLocal()
+});

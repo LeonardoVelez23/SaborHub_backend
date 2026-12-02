@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { RETORNO, crearPagoTarjetaService } from '../../src/services/pagoTarjetaService.js';
+import { comprobarPasarela } from '../../src/services/pasarelas/pasarelaPago.js';
 
 /**
  * El servicio de pago con tarjeta funciona con cualquier pasarela que
@@ -11,6 +12,7 @@ const armar = ({ pedido = { id: 7, cliente_id: 1, estado: 'solicitado', valor_to
   const pasarela = {
     nombre: 'Falsa',
     configurada: () => true,
+    esUrlPermitida: (url) => url.startsWith('https://pasarela.test/'),
     preparar: vi.fn(async ({ referencia }) => ({ urlPago: `https://pasarela.test/${referencia}` })),
     confirmar: vi.fn(async ({ referencia }) => ({
       aprobada: true,
@@ -107,5 +109,17 @@ describe('Pago con tarjeta con una pasarela cualquiera (RF-22)', () => {
 
   it('rechaza al arrancar una pasarela que no cumple el contrato', () => {
     expect(() => crearPagoTarjetaService({ pasarela: { nombre: 'X' } })).toThrow('PasarelaPago');
+  });
+
+  it('solo deja abrir páginas de la pasarela (sin redirección abierta)', () => {
+    const { servicio } = armar();
+    expect(servicio.esUrlDePago('https://pasarela.test/SP1-abc')).toBe(true);
+    expect(servicio.esUrlDePago('https://otro.test/robo')).toBe(false);
+  });
+
+  it('una pasarela sin esUrlPermitida no cumple el contrato', () => {
+    expect(() => comprobarPasarela({ nombre: 'X', configurada() {}, preparar() {}, confirmar() {} })).toThrow(
+      /esUrlPermitida/
+    );
   });
 });
