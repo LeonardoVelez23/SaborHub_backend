@@ -300,7 +300,6 @@ describe('Almacén Supabase Storage vía REST (fetch simulado)', () => {
       expect.objectContaining({
         method: 'POST',
         headers: {
-          Authorization: 'Bearer srk_secreta',
           apikey: 'srk_secreta',
           'Content-Type': 'image/webp',
           'x-upsert': 'true'
@@ -327,8 +326,21 @@ describe('Almacén Supabase Storage vía REST (fetch simulado)', () => {
       'https://demo.supabase.co/storage/v1/object/productos/restaurante_1/sucursal_2/producto_3-123.webp',
       expect.objectContaining({
         method: 'DELETE',
-        headers: { Authorization: 'Bearer srk_secreta', apikey: 'srk_secreta' }
+        headers: { apikey: 'srk_secreta' }
       })
+    );
+  });
+
+  it('con una clave antigua (JWT service_role) envía también Authorization Bearer', async () => {
+    const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.firma';
+    const llamar = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
+    const almacen = crearAlmacenSupabase({ ...ajustes(), serviceRoleKey: jwt }, { fetch: llamar });
+
+    await almacen.borrar('restaurante_1/sucursal_2/producto_3-123.webp');
+
+    expect(llamar).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ headers: { Authorization: `Bearer ${jwt}`, apikey: jwt } })
     );
   });
 

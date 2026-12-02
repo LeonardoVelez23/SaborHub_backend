@@ -30,10 +30,13 @@ export const crearAlmacenSupabase = (
   const clave = () => String(ajustes?.serviceRoleKey || '').trim();
   const bucket = () => String(ajustes?.bucketProductos || 'productos').trim();
 
-  const cabecerasAuth = () => ({
-    Authorization: `Bearer ${clave()}`,
-    apikey: clave()
-  });
+  // Claves antiguas (`service_role`, un JWT): van en `apikey` y como Bearer.
+  // Claves nuevas (`sb_secret_…`, no son JWT): solo en `apikey`; el gateway
+  // de Supabase emite el JWT y rechaza un Bearer que no lo sea.
+  const esJwt = (valor) => valor.split('.').length === 3;
+  const cabecerasAuth = () => (esJwt(clave())
+    ? { Authorization: `Bearer ${clave()}`, apikey: clave() }
+    : { apikey: clave() });
 
   const prefijoPublico = () => `${baseUrl()}/storage/v1/object/public/${encodeURIComponent(bucket())}/`;
 
