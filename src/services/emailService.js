@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer';
 import { config } from '../config/env.js';
 import { escaparHtml } from '../utils/html.js';
+import { ocultarCorreo } from '../utils/correo.js';
 
 // Crear el transportador SMTP
 const createTransporter = () => {
@@ -187,7 +188,7 @@ export const sendPasswordResetEmail = async (to, otp, nombre) => {
 
       const data = await response.json();
       if (response.ok) {
-        console.log(`Correo de recuperación enviado exitosamente a ${to} vía Brevo API. ID: ${data.messageId}`);
+        console.log(`Correo de recuperación enviado exitosamente a ${ocultarCorreo(to)} vía Brevo API. ID: ${data.messageId}`);
         return { success: true, messageId: data.messageId };
       } else {
         console.warn('❌ Respuesta de error de Brevo API:', data);
@@ -219,6 +220,6 @@ export const sendPasswordResetEmail = async (to, otp, nombre) => {
   };
 
   const info = await transporter.sendMail(mailOptions);
-  console.log(`Correo de recuperación enviado a ${to}. ID: ${info.messageId}`);
+  console.log(`Correo de recuperación enviado a ${ocultarCorreo(to)}. ID: ${info.messageId}`);
   return { success: true, messageId: info.messageId };
 };
