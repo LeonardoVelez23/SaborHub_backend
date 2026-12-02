@@ -44,7 +44,7 @@
   "pagoRoutes.js GET /mios": "cliente",
   "pagoRoutes.js GET /pedido/:pedidoId": "-",
   "pagoRoutes.js GET /:id": "-",
-  "pagoRoutes.js POST /": "admin,cajero,cliente,cocinero,empleado",
+  "pagoRoutes.js POST /": "admin,cajero,cliente,empleado",
   "pagoRoutes.js PUT /:id": "admin,cajero,empleado",
   "pagoRoutes.js DELETE /:id": "admin",
   "pedidoRoutes.js GET /stats": "admin,cajero,empleado",

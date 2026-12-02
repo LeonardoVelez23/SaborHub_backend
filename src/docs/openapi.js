@@ -1324,7 +1324,7 @@ export const openapi = {
         description:
           'Un pago por pedido. El valor debe ser igual al total. Pedido confirmado o posterior, nunca cancelado. Si lo registra un cliente: solo de sus pedidos y siempre queda pendiente.',
         'x-reglas': ['RN-09', 'RN-10', 'RN-11', 'RN-12'],
-        ...protegido([...GRUPO.CLIENTE, ...GRUPO.GESTION, ROL.COCINERO]),
+        ...protegido([...GRUPO.CLIENTE, ...GRUPO.GESTION]),
         ...cuerpo({
           type: 'object',
           required: ['pedido_id', 'fecha', 'valor', 'metodo_pago'],
