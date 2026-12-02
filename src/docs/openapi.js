@@ -166,6 +166,8 @@ export const openapi = {
           telefono: { type: ['string', 'null'] },
           correo_electronico: { type: ['string', 'null'] },
           estado: { enum: ['activo', 'suspendido'] },
+          motivo_suspension: { type: ['string', 'null'], maxLength: 500, description: 'Mensaje del superadmin al suspender (p. ej. falta de pago). Solo en la gestión; nunca en GET /sucursales.' },
+          suspendido_en: { type: ['string', 'null'], format: 'date-time' },
           createdAt: { type: 'string', format: 'date-time' },
           updatedAt: { type: 'string', format: 'date-time' }
         }
@@ -701,6 +703,28 @@ export const openapi = {
         responses: { ...ok('Creado', ref('Restaurante'), '201'), ...E400, ...E401, ...E403 }
       }
     },
+    '/restaurantes/mio/estado': {
+      get: {
+        tags: ['Restaurantes'],
+        summary: 'Estado del restaurante de la sesión (aviso de suspensión)',
+        description: 'Todo el personal con restaurante, de cualquier cargo; usa el restaurante vigente en la base. Cliente: 403. Superadmin o personal sin restaurante: 404 «Sin restaurante asignado». Un restaurante suspendido no recibe pedidos (RN-22) pero su personal sigue pudiendo entrar y leer.',
+        'x-reglas': ['RN-22'],
+        ...protegido(GRUPO.PERSONAL),
+        responses: {
+          ...ok('Estado', {
+            type: 'object',
+            properties: {
+              id: { type: 'integer' },
+              nombre: { type: 'string' },
+              estado: { enum: ['activo', 'suspendido'] },
+              motivo_suspension: { type: ['string', 'null'] },
+              suspendido_en: { type: ['string', 'null'], format: 'date-time' }
+            }
+          }),
+          ...E401, ...E403, ...E404
+        }
+      }
+    },
     '/restaurantes/{id}': {
       parameters: [idParam()],
       get: {
@@ -722,7 +746,8 @@ export const openapi = {
             ruc: { type: ['string', 'null'] },
             telefono: { type: ['string', 'null'] },
             correo_electronico: { type: ['string', 'null'] },
-            estado: { enum: ['activo', 'suspendido'] }
+            estado: { enum: ['activo', 'suspendido'] },
+            motivo_suspension: { type: 'string', minLength: 1, maxLength: 500, description: 'Solo superadmin y solo con estado suspendido (o ya suspendido). Reactivar lo borra junto con suspendido_en.' }
           }
         }),
         responses: { ...ok('Actualizado', ref('Restaurante')), ...E400, ...E401, ...E403, ...E404 }

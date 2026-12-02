@@ -69,6 +69,7 @@
   "productoRoutes.js DELETE /:id/imagen": "admin,cajero,empleado",
   "productoRoutes.js DELETE /:id": "admin",
   "restauranteRoutes.js GET /": "admin",
+  "restauranteRoutes.js GET /mio/estado": "admin,cajero,cocinero,empleado,mesero",
   "restauranteRoutes.js GET /:id": "admin",
   "restauranteRoutes.js POST /": "admin",
   "restauranteRoutes.js PUT /:id": "admin",

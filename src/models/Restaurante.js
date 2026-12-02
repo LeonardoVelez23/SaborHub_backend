@@ -11,7 +11,9 @@ Restaurante.init(
     ruc: { type: DataTypes.STRING(13), allowNull: true, unique: true },
     telefono: { type: DataTypes.STRING(20), allowNull: true },
     correo_electronico: { type: DataTypes.STRING(150), allowNull: true },
-    estado: { type: DataTypes.ENUM('activo', 'suspendido'), allowNull: false, defaultValue: 'activo' }
+    estado: { type: DataTypes.ENUM('activo', 'suspendido'), allowNull: false, defaultValue: 'activo' },
+    motivo_suspension: { type: DataTypes.TEXT, allowNull: true },
+    suspendido_en: { type: DataTypes.DATE, allowNull: true }
   },
   { sequelize, modelName: 'Restaurante', tableName: 'Restaurantes', timestamps: true }
 );

@@ -47,7 +47,7 @@ export const coordenadasDe = ({ latitud, longitud }) => {
  * Restaurantes (RF-35). Solo el superadmin los crea, suspende o reactiva
  * (RN-24); el administrador de un restaurante edita sus datos de contacto.
  */
-export const crearRestauranteService = ({ restaurantes, avisos = SIN_AVISOS }) => {
+export const crearRestauranteService = ({ restaurantes, avisos = SIN_AVISOS, reloj = () => new Date() }) => {
   const nivel = (usuario) => alcanceDe(usuario).nivel;
 
   /** Plataforma: todos; el resto del personal, solo el suyo. */
@@ -92,6 +92,16 @@ export const crearRestauranteService = ({ restaurantes, avisos = SIN_AVISOS }) =
       return restaurante;
     },
 
+    /** Estado del restaurante vigente de la sesión, para que su personal vea el aviso de suspensión. */
+    estadoPropio: async (usuario) => {
+      const restaurante = usuario.restaurante_id
+        ? await restaurantes.buscar(usuario.restaurante_id, filtroDe(usuario))
+        : null;
+      if (!restaurante) throw new ErrorNegocio('Sin restaurante asignado', 404);
+      const { id, nombre, estado, motivo_suspension, suspendido_en } = restaurante;
+      return { id, nombre, estado, motivo_suspension: motivo_suspension ?? null, suspendido_en: suspendido_en ?? null };
+    },
+
     crear: async (usuario, entrada) => {
       soloSuperadmin(usuario);
       return unico(() => restaurantes.crear(datosDe(entrada, { nuevo: true })));
@@ -109,6 +119,18 @@ export const crearRestauranteService = ({ restaurantes, avisos = SIN_AVISOS }) =
         soloSuperadmin(usuario);
         if (!ESTADOS.includes(entrada.estado)) throw new ErrorNegocio('estado debe ser activo o suspendido');
         datos.estado = entrada.estado;
+      }
+      if (entrada.motivo_suspension !== undefined) {
+        soloSuperadmin(usuario);
+        const suspendido = (datos.estado ?? restaurante.estado) === 'suspendido';
+        if (!suspendido) throw new ErrorNegocio('motivo_suspension solo aplica a un restaurante suspendido');
+        datos.motivo_suspension = textoObligatorio(entrada.motivo_suspension, 'motivo_suspension', 500);
+      }
+      if (datos.estado === 'activo') {
+        datos.motivo_suspension = null;
+        datos.suspendido_en = null;
+      } else if (datos.estado === 'suspendido' && restaurante.estado !== 'suspendido') {
+        datos.suspendido_en = reloj();
       }
       const actualizado = await unico(() => restaurantes.actualizar(restaurante, datos));
       // Nombre o estado del restaurante se ven en el menú de cada sucursal.

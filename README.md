@@ -132,6 +132,7 @@ RBAC jerárquico multi-tenant con reglas contextuales (DERCAS 7.4, RN-21, RN-24,
 - **Rol**: cada ruta declara sus roles con `restrictTo(GRUPO.X)` (`src/utils/roles.js`); `tests/unit/rutasRoles.test.js` compara las rutas con `tests/unit/__fixtures__/rutas-roles.json` y falla si un permiso cambia.
 - **Reglas finas**: `puede(usuario, acción, contexto)` en `src/services/politicas.js` (mesero solo entrega listos, cliente solo ve lo suyo, etc.); un permiso nuevo es una fila de la tabla.
 - **Alcance**: el cargo fija el nivel (plataforma, restaurante o sucursal) y `src/repositories/alcance.js` lo aplica en un solo lugar; fuera del alcance, 404. Rol y cargo se leen de la base en cada petición.
+- **Suspensión de restaurantes**: el superadmin suspende con `PUT /restaurantes/{id}` (`estado` + `motivo_suspension` opcional, 1–500 caracteres; guarda `suspendido_en`); reactivar borra ambos. El personal ve el aviso con `GET /restaurantes/mio/estado`; `GET /sucursales` nunca expone el motivo.
 - **Superadmin único**: solo con `npm run superadmin -- <correo>` (sección anterior); la API nunca lo asigna.
 - Pruebas: `tests/aislamiento.test.js`, `tests/unit/politicas.test.js`, `tests/unit/superadminService.test.js`.
 
