@@ -10,8 +10,13 @@ import paginasPago from './routes/paginasPago.js';
 import { notFoundHandler } from './middlewares/notFoundHandler.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 import { opcionesCors } from './config/cors.js';
+import { sinAlmacenar } from './middlewares/cache.js';
 
 const app = express();
+
+// ETag débil sobre cada respuesta JSON: con If-None-Match igual, Express
+// responde 304 sin cuerpo (ver middlewares/cache.js).
+app.set('etag', 'weak');
 
 // En producción la API va detrás del proxy de la plataforma de hosting:
 // sin esto todas las peticiones tendrían la IP del proxy (y el límite de
@@ -35,8 +40,9 @@ if (config.nodeEnv === 'development') {
   app.use(morgan('dev'));
 }
 
-// Rutas base de la API
-app.use('/api/v1', routes);
+// Rutas base de la API. Por defecto nada se guarda (no-store); los GET
+// públicos del catálogo lo cambian a no-cache (middlewares/cache.js).
+app.use('/api/v1', sinAlmacenar, routes);
 
 // Páginas públicas (HTML) de términos, privacidad y eliminación de cuenta:
 // las tiendas de apps piden una URL que abra en el navegador.

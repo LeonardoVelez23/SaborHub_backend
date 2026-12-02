@@ -1,5 +1,6 @@
 import { ErrorNegocio } from '../errors/ErrorNegocio.js';
 import { SIN_NOTIFICACIONES } from './notificacionService.js';
+import { SIN_AVISOS } from './avisoCatalogoService.js';
 import { SIN_FILTRO, alcanceDe, sucursalDeProductos } from './alcance.js';
 import { abiertaEn } from './horario.js';
 import {
@@ -32,7 +33,8 @@ export const crearPedidoService = ({
   afiliacion,
   transacciones,
   reloj,
-  notificaciones = SIN_NOTIFICACIONES
+  notificaciones = SIN_NOTIFICACIONES,
+  avisos = SIN_AVISOS
 }) => {
   const esCliente = (usuario) => usuario.rol === 'cliente';
   /** El cliente ve lo suyo (se filtra por cliente); el personal, su alcance. */
@@ -161,7 +163,7 @@ export const crearPedidoService = ({
       usuario,
       { modalidad, detalles, cliente_id, empleado_id, empleado_preparacion_id, consentimiento_presencial, mesa_id }
     ) => {
-      const pedidoId = await transacciones.ejecutar(async (t) => {
+      const { pedidoId, sucursalId: sucursalDelPedido } = await transacciones.ejecutar(async (t) => {
         validarModalidad(modalidad);
         const cantidades = agruparDetalles(detalles);
 
@@ -217,8 +219,10 @@ export const crearPedidoService = ({
         );
         await pedidos.crearDetalles(pedido.id, lineas, t);
         if (deCliente) await personas.vaciarCarrito(cliente.id, t);
-        return pedido.id;
+        return { pedidoId: pedido.id, sucursalId };
       });
+      // Ya confirmado: el stock bajó, el menú de la sucursal cambió.
+      avisos.sucursal(sucursalDelPedido);
       return pedidos.buscarCompleto(pedidoId, SIN_FILTRO);
     },
 
@@ -272,8 +276,15 @@ export const crearPedidoService = ({
           },
           t
         );
-        return { clienteId: pedido.cliente_id, cambioDeEstado: nuevoEstado !== estadoAnterior, estado: nuevoEstado };
+        return {
+          clienteId: pedido.cliente_id,
+          cambioDeEstado: nuevoEstado !== estadoAnterior,
+          estado: nuevoEstado,
+          stockDevuelto: estado === 'cancelado',
+          sucursalId: pedido.sucursal_id
+        };
       });
+      if (cambio.stockDevuelto) avisos.sucursal(cambio.sucursalId);
       // Después del commit y sin esperar a Firebase (RN-29). El cliente no
       // cambia el estado de sus pedidos, así que siempre lo hizo el personal.
       if (cambio.cambioDeEstado) {
@@ -283,8 +294,8 @@ export const crearPedidoService = ({
     },
 
     /** Solo solicitados o cancelados y sin pago; devuelve el stock (RN-05). */
-    eliminar: (id, usuario) =>
-      transacciones.ejecutar(async (t) => {
+    eliminar: async (id, usuario) => {
+      const devuelto = await transacciones.ejecutar(async (t) => {
         const pedido = await pedidos.bloquear(id, t, alcanceDe(usuario));
         if (!pedido) throw new ErrorNegocio('Pedido no encontrado', 404);
         if (!ESTADOS_ELIMINABLES.includes(pedido.estado)) {
@@ -295,11 +306,15 @@ export const crearPedidoService = ({
           throw new ErrorNegocio('No se puede eliminar un pedido que tiene un pago registrado');
         }
         // Al cancelar ya se devolvió el stock.
-        if (pedido.estado !== 'cancelado') {
+        const devuelveStock = pedido.estado !== 'cancelado';
+        if (devuelveStock) {
           await devolverStock(await pedidos.detalles(pedido.id, t), t);
         }
         await pedidos.eliminar(pedido, t);
-      }),
+        return devuelveStock ? pedido.sucursal_id : null;
+      });
+      if (devuelto) avisos.sucursal(devuelto);
+    },
 
     /** Dashboard (RF-29 a RF-33); fechas opcionales AAAA-MM-DD. */
     /** Solo del alcance de quien las pide (RF-41). */

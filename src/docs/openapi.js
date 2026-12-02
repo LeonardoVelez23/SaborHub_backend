@@ -96,7 +96,10 @@ export const openapi = {
       '',
       '**Importes**: números con 2 decimales (`precio`, `valor_total`, `subtotal`, `valor`). Moneda USD.',
       '**Fechas**: `fecha` y `hora` del pedido en zona America/Guayaquil (`AAAA-MM-DD`, `HH:mm:ss`); el resto en ISO 8601 UTC.',
-      '**Textos**: se guardan y devuelven tal cual (sin HTML escapado); cada cliente escapa al mostrar.'
+      '**Textos**: se guardan y devuelven tal cual (sin HTML escapado); cada cliente escapa al mostrar.',
+      '',
+      '**Caché**: los GET públicos del catálogo y los textos legales (marcados `x-cache: no-cache`) devuelven `ETag` y `Cache-Control: no-cache`: el cliente guarda la respuesta y la revalida con `If-None-Match`; si no cambió, responde 304 sin cuerpo. El resto de /api/v1 lleva `Cache-Control: no-store`.',
+      '**Aviso de catálogo (FCM)**: cuando cambia el menú de una sucursal (productos, categorías, stock por pedidos, datos de la sucursal o de su restaurante) el servidor envía, como mucho una vez cada 10 s, un mensaje de datos silencioso al topic `sucursal_<id>` con `{tipo: "catalogo", sucursal_id: "<id>"}`. La app se suscribe al topic de la sucursal elegida y recarga con If-None-Match.'
     ].join('\n')
   },
   servers: [{ url: '/api/v1' }],
@@ -1650,3 +1653,35 @@ export const openapi = {
     }
   }
 };
+
+/** GET públicos que se revalidan con ETag (middlewares/cache.js). */
+export const RUTAS_REVALIDABLES = [
+  '/legal',
+  '/legal/{tipo}',
+  '/sucursales',
+  '/sucursales/{id}',
+  '/categorias',
+  '/categorias/{id}',
+  '/productos',
+  '/productos/{id}'
+];
+
+for (const ruta of RUTAS_REVALIDABLES) {
+  const op = openapi.paths[ruta].get;
+  op['x-cache'] = 'no-cache';
+  op.parameters = [
+    ...(op.parameters ?? []),
+    {
+      name: 'If-None-Match',
+      in: 'header',
+      required: false,
+      schema: { type: 'string' },
+      description: 'ETag de la respuesta guardada; si no cambió, 304 sin cuerpo.'
+    }
+  ];
+  op.responses['200'].headers = {
+    ETag: { schema: { type: 'string' }, description: 'Versión de la respuesta (débil, W/"…").' },
+    'Cache-Control': { schema: { const: 'no-cache' } }
+  };
+  op.responses['304'] = { description: 'Sin cambios desde el ETag de If-None-Match (sin cuerpo).' };
+}

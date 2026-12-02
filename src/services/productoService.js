@@ -2,6 +2,7 @@ import { ErrorNegocio } from '../errors/ErrorNegocio.js';
 import { RegistroDuplicado } from '../errors/RegistroDuplicado.js';
 import { SIN_FILTRO, alcanceDe, sucursalParaEscribir } from './alcance.js';
 import { idOpcional } from './categoriaService.js';
+import { SIN_AVISOS } from './avisoCatalogoService.js';
 
 export const ESTADOS_PRODUCTO = ['disponible', 'no disponible'];
 
@@ -54,7 +55,7 @@ const unico = async (operacion) => {
 const noEncontrado = () => new ErrorNegocio('Producto no encontrado', 404);
 
 /** Productos del menú (RF-10 a RF-12). */
-export const crearProductoService = ({ productos, categorias, sucursales }) => {
+export const crearProductoService = ({ productos, categorias, sucursales, avisos = SIN_AVISOS }) => {
   /** La categoría existe y es de la misma sucursal que el producto. */
   const categoriaDeSucursal = async (id, sucursalId) => {
     const categoria = await categorias.buscar(id, SIN_FILTRO);
@@ -95,6 +96,7 @@ export const crearProductoService = ({ productos, categorias, sucursales }) => {
           sucursal_id: sucursalId
         })
       );
+      avisos.sucursal(sucursalId);
       return productos.buscarConCategoria(producto.id);
     },
 
@@ -117,6 +119,7 @@ export const crearProductoService = ({ productos, categorias, sucursales }) => {
           imagen_codigo: imagenCodigo !== undefined ? imagenCodigo : producto.imagen_codigo
         })
       );
+      avisos.sucursal(producto.sucursal_id);
       return productos.buscarConCategoria(id);
     },
 
@@ -124,6 +127,7 @@ export const crearProductoService = ({ productos, categorias, sucursales }) => {
       const producto = await productos.buscar(id, alcanceDe(usuario));
       if (!producto) throw noEncontrado();
       await productos.eliminar(producto);
+      avisos.sucursal(producto.sucursal_id);
     }
   };
 };

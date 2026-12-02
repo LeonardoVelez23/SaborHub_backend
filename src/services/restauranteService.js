@@ -2,6 +2,7 @@ import { ErrorNegocio } from '../errors/ErrorNegocio.js';
 import { RegistroDuplicado } from '../errors/RegistroDuplicado.js';
 import { alcanceDe } from './alcance.js';
 import { abiertaEn, validarHorario } from './horario.js';
+import { SIN_AVISOS } from './avisoCatalogoService.js';
 
 /** Texto obligatorio recortado, con largo máximo. */
 export const textoObligatorio = (valor, campo, max) => {
@@ -46,7 +47,7 @@ export const coordenadasDe = ({ latitud, longitud }) => {
  * Restaurantes (RF-35). Solo el superadmin los crea, suspende o reactiva
  * (RN-24); el administrador de un restaurante edita sus datos de contacto.
  */
-export const crearRestauranteService = ({ restaurantes }) => {
+export const crearRestauranteService = ({ restaurantes, avisos = SIN_AVISOS }) => {
   const nivel = (usuario) => alcanceDe(usuario).nivel;
 
   /** Plataforma: todos; el resto del personal, solo el suyo. */
@@ -109,7 +110,10 @@ export const crearRestauranteService = ({ restaurantes }) => {
         if (!ESTADOS.includes(entrada.estado)) throw new ErrorNegocio('estado debe ser activo o suspendido');
         datos.estado = entrada.estado;
       }
-      return unico(() => restaurantes.actualizar(restaurante, datos));
+      const actualizado = await unico(() => restaurantes.actualizar(restaurante, datos));
+      // Nombre o estado del restaurante se ven en el menú de cada sucursal.
+      avisos.restaurante(restaurante.id);
+      return actualizado;
     }
   };
 };
@@ -119,7 +123,7 @@ export const crearRestauranteService = ({ restaurantes }) => {
  * restaurante) y el administrador de restaurante (en el suyo), con su
  * ubicación. El admin de una sucursal solo cambia su teléfono y horario.
  */
-export const crearSucursalService = ({ sucursales, reloj }) => {
+export const crearSucursalService = ({ sucursales, reloj, avisos = SIN_AVISOS }) => {
   const nivel = (usuario) => alcanceDe(usuario).nivel;
 
   /** Lo que ve el cliente, con si atiende ahora. */
@@ -186,7 +190,9 @@ export const crearSucursalService = ({ sucursales, reloj }) => {
           throw new ErrorNegocio('El administrador de la sucursal solo cambia su teléfono y horario', 403);
         }
       }
-      return unico(() => sucursales.actualizar(sucursal, datos));
+      const actualizada = await unico(() => sucursales.actualizar(sucursal, datos));
+      avisos.sucursal(sucursal.id);
+      return actualizada;
     }
   };
 };

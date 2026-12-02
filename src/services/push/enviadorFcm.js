@@ -53,6 +53,26 @@ export const crearEnviadorFcm = ({ firebase, cuentaServicio, registro = console 
         else registro.error(`[FCM] No se pudo enviar a un dispositivo: ${r.error?.code ?? r.error?.message}`);
       });
       return { enviados: respuesta.successCount, invalidos };
+    },
+
+    /**
+     * Mensaje de datos silencioso (sin `notification`) a un topic, p. ej.
+     * `sucursal_3`: la app lo recibe sin mostrar nada y recarga lo que
+     * corresponda. Prioridad normal en Android y en segundo plano en iOS
+     * (`content-available: 1`, `apns-priority: 5`). Lanza si FCM falla.
+     */
+    enviarATopic: async ({ topic, datos }) => {
+      if (!admin.configurado()) return { enviado: false };
+      await (await obtenerMensajeria()).send({
+        topic,
+        data: datos,
+        android: { priority: 'normal' },
+        apns: {
+          headers: { 'apns-priority': '5', 'apns-push-type': 'background' },
+          payload: { aps: { 'content-available': 1 } }
+        }
+      });
+      return { enviado: true };
     }
   };
 };

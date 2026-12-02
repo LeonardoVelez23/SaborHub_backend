@@ -24,6 +24,7 @@ import { crearDispositivoRepository } from './repositories/dispositivoRepository
 import { crearIdentidadRepository } from './repositories/identidadRepository.js';
 import { crearDispositivoService } from './services/dispositivoService.js';
 import { crearNotificacionService } from './services/notificacionService.js';
+import { crearAvisoCatalogoService } from './services/avisoCatalogoService.js';
 import { crearEnviadorFcm } from './services/push/enviadorFcm.js';
 import { crearFirebaseAdmin } from './services/firebase/admin.js';
 import { crearVerificadorIdentidad } from './services/firebase/verificadorIdentidad.js';
@@ -95,10 +96,18 @@ const pasarela = crearPasarelaPayphone(config.payphone);
 /** Una sola app de firebase-admin para FCM y la verificación del ingreso social. */
 const firebase = crearFirebaseAdmin({ cuentaServicio: config.firebaseServiceAccount });
 
+const enviadorFcm = crearEnviadorFcm({ firebase });
+
 /** Notificaciones push del pedido y del pago (RF-46, RN-29). */
 export const notificacionService = crearNotificacionService({
   dispositivos: repositorios.dispositivos,
-  enviador: crearEnviadorFcm({ firebase })
+  enviador: enviadorFcm
+});
+
+/** Aviso silencioso al topic sucursal_<id> cuando cambia su menú (ver README, Caché). */
+const avisos = crearAvisoCatalogoService({
+  enviador: enviadorFcm,
+  sucursalesDeRestaurante: repositorios.sucursales.idsDeRestaurante
 });
 
 /** Ingreso con Google o Apple (RF-49 a RF-51, RN-32 a RN-34). */
@@ -121,15 +130,16 @@ export const pedidoService = crearPedidoService({
   afiliacion: afiliacionService,
   ...repositorios,
   notificaciones: notificacionService,
+  avisos,
   transacciones,
   reloj: () => ahoraLocal()
 });
 
 export const pagoService = crearPagoService({ ...repositorios, notificaciones: notificacionService });
 
-export const productoService = crearProductoService(repositorios);
+export const productoService = crearProductoService({ ...repositorios, avisos });
 
-export const categoriaService = crearCategoriaService(repositorios);
+export const categoriaService = crearCategoriaService({ ...repositorios, avisos });
 
 export const pagoTarjetaService = crearPagoTarjetaService({
   pasarela,
@@ -187,9 +197,9 @@ export const biometricoService = crearBiometricoService({ ...repositorios, emiti
 
 export const carritoService = crearCarritoService({ ...repositorios, transacciones });
 
-export const restauranteService = crearRestauranteService(repositorios);
+export const restauranteService = crearRestauranteService({ ...repositorios, avisos });
 
 /** Mesas de la sucursal (DERCAS M9). */
 export const mesaService = crearMesaService(repositorios);
 
-export const sucursalService = crearSucursalService({ ...repositorios, reloj: () => ahoraLocal() });
+export const sucursalService = crearSucursalService({ ...repositorios, avisos, reloj: () => ahoraLocal() });

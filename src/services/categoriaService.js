@@ -1,6 +1,7 @@
 import { ErrorNegocio } from '../errors/ErrorNegocio.js';
 import { RegistroDuplicado } from '../errors/RegistroDuplicado.js';
 import { SIN_FILTRO, alcanceDe, sucursalParaEscribir } from './alcance.js';
+import { SIN_AVISOS } from './avisoCatalogoService.js';
 
 /** ?sucursal_id= del menú público: entero positivo o sin filtro. */
 export const idOpcional = (valor) => {
@@ -31,7 +32,7 @@ const unico = async (operacion) => {
 };
 
 /** Categorías del menú (RF-09, RF-12). */
-export const crearCategoriaService = ({ categorias, sucursales }) => ({
+export const crearCategoriaService = ({ categorias, sucursales, avisos = SIN_AVISOS }) => ({
   listar: ({ sucursalId } = {}) => categorias.listar({ sucursalId: idOpcional(sucursalId) }),
 
   obtener: async (id) => {
@@ -47,7 +48,9 @@ export const crearCategoriaService = ({ categorias, sucursales }) => ({
   crear: async (usuario, { nombre, sucursal_id }) => {
     const limpio = nombreValido(nombre);
     const sucursal = await sucursalParaEscribir(usuario, sucursal_id, sucursales);
-    return unico(() => categorias.crear({ nombre: limpio, sucursal_id: sucursal.id }));
+    const creada = await unico(() => categorias.crear({ nombre: limpio, sucursal_id: sucursal.id }));
+    avisos.sucursal(sucursal.id);
+    return creada;
   },
 
   actualizar: async (id, usuario, { nombre }) => {
@@ -55,6 +58,7 @@ export const crearCategoriaService = ({ categorias, sucursales }) => ({
     if (!categoria) throw noEncontrada();
     const limpio = nombreValido(nombre);
     await unico(() => categorias.actualizar(categoria, { nombre: limpio }));
+    avisos.sucursal(categoria.sucursal_id);
     return categoria;
   },
 
@@ -62,5 +66,6 @@ export const crearCategoriaService = ({ categorias, sucursales }) => ({
     const categoria = await categorias.buscar(id, alcanceDe(usuario));
     if (!categoria) throw noEncontrada();
     await categorias.eliminar(categoria);
+    avisos.sucursal(categoria.sucursal_id);
   }
 });

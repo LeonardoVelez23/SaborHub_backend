@@ -47,6 +47,10 @@ export const crearSucursalRepository = (m) => {
         order: [['restaurante_id', 'ASC'], ['nombre', 'ASC']]
       }),
 
+    /** Ids de las sucursales de un restaurante (aviso de catálogo). */
+    idsDeRestaurante: async (restauranteId) =>
+      (await m.Sucursal.findAll({ where: { restaurante_id: restauranteId }, attributes: ['id'] })).map((s) => s.id),
+
     crear: (datos) => sinDuplicados(() => m.Sucursal.create(datos)),
     actualizar: (fila, datos) => sinDuplicados(() => fila.update(datos))
   };

@@ -233,6 +233,26 @@ GET /legal/eliminar-cuenta   # enlace web para pedir la eliminación (Google Pla
 
 HTML con los colores de marca, generado con los mismos textos de `src/legal/documentos.js`. Van fuera de `/api/v1`.
 
+### Caché y aviso de catálogo (app móvil)
+
+**HTTP.** Sin caché en el servidor: solo cabeceras (`src/middlewares/cache.js`).
+
+| Rutas | `Cache-Control` | Revalidación |
+|---|---|---|
+| `GET /legal`, `/legal/{tipo}`, `/sucursales`, `/sucursales/{id}`, `/categorias`, `/categorias/{id}`, `/productos`, `/productos/{id}` | `no-cache` | `ETag` débil; con `If-None-Match` igual responde **304** sin cuerpo |
+| Todo lo demás de `/api/v1` (auth, perfil, carrito, pedidos, pagos, clientes, afiliaciones, empleados, mesas, gestión, etc.) | `no-store` | — |
+
+**Aviso FCM.** Cuando cambia el menú de una sucursal, el backend envía un mensaje de datos silencioso (sin `notification`) al topic `sucursal_<id>`:
+
+```json
+{ "tipo": "catalogo", "sucursal_id": "3" }
+```
+
+- Android: `priority: normal`. iOS: `content-available: 1`, `apns-priority: 5`, `apns-push-type: background`.
+- Lo disparan: crear, editar o eliminar productos y categorías; el stock que cambia por pedidos (crear, cancelar o eliminar un pedido no cancelado); editar la sucursal; editar el restaurante (avisa a todas sus sucursales).
+- Agrupado: como mucho un aviso cada 10 s por sucursal (`services/avisoCatalogoService.js`). Se programa después del commit y un fallo de FCM solo queda en el log.
+- La app se suscribe al topic de la sucursal elegida (y se da de baja de la anterior) y, al recibirlo, recarga con `If-None-Match`.
+
 ## Estructura del proyecto
 
 ```text
