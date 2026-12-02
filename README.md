@@ -374,7 +374,7 @@ La cuenta del cliente es de la **plataforma**; cada restaurante tiene una **afil
 
 El backend corre en Railway y usa la base de datos de Supabase (Supabase solo guarda los datos). `railway.json` define el arranque (`npm start`) y el health check (`/api/v1/health`).
 
-1. En el proyecto de Railway: **New → GitHub Repo → `logrod_backend`**, rama `develop` (o `main` cuando se publique una versión).
+1. En el proyecto de Railway: **New → GitHub Repo → `logrod_backend`**, rama `main` (producción: se despliega cada versión publicada al fusionar `develop` en `main`).
 2. **Variables** del servicio:
    - `NODE_ENV=production`
    - `DATABASE_URL`: la misma de Supabase del `.env` (pooler, puerto 5432).
