@@ -1,0 +1,184 @@
+import { Op, literal } from 'sequelize';
+import { filtroSucursal, porId } from './alcance.js';
+
+const ATRIBUTOS_CLIENTE = [
+  'id',
+  'nombres',
+  'apellidos',
+  'identificacion',
+  'correo_electronico',
+  'telefono',
+  'es_consumidor_final'
+];
+const ATRIBUTOS_EMPLEADO = ['id', 'nombres', 'apellidos', 'cargo'];
+const ATRIBUTOS_PRODUCTO = ['id', 'codigo', 'nombre', 'precio', 'imagen_codigo', 'imagen_url'];
+const ATRIBUTOS_PAGO = ['id', 'fecha', 'valor', 'metodo_pago', 'numero_referencia', 'estado'];
+
+/** Filtro por fecha del pedido: {desde?, hasta?} en AAAA-MM-DD. */
+const filtroFechas = ({ desde, hasta } = {}) => {
+  if (desde && hasta) return { fecha: { [Op.between]: [desde, hasta] } };
+  if (desde) return { fecha: { [Op.gte]: desde } };
+  if (hasta) return { fecha: { [Op.lte]: hasta } };
+  return {};
+};
+
+/** Pedidos del rango de fechas dentro del alcance (estadísticas). */
+const filtroPeriodo = ({ alcance, ...rango }) => ({ ...filtroFechas(rango), ...filtroSucursal(alcance) });
+
+/**
+ * Acceso a Pedidos y DetallePedidos. Único lugar que conoce sus consultas:
+ * aquí irá el filtro por restaurante y sucursal (DERCAS 12).
+ */
+export const crearPedidoRepository = (m) => {
+  /** Nombre de la sucursal y de su restaurante (Mis pedidos, Mis pagos). */
+  const sucursalConRestaurante = () => ({
+    model: m.Sucursal,
+    as: 'sucursal',
+    attributes: ['id', 'nombre'],
+    include: { model: m.Restaurante, as: 'restaurante', attributes: ['id', 'nombre'] }
+  });
+
+  const includeCompleto = ({ conCategoria = false } = {}) => [
+    { model: m.Cliente, as: 'cliente', attributes: ATRIBUTOS_CLIENTE },
+    { model: m.Mesa, as: 'mesa', attributes: ['id', 'nombre'] },
+    { model: m.Empleado, as: 'empleadoResponsable', attributes: ATRIBUTOS_EMPLEADO },
+    { model: m.Empleado, as: 'empleadoPreparacion', attributes: ATRIBUTOS_EMPLEADO },
+    {
+      model: m.DetallePedido,
+      as: 'detalles',
+      include: {
+        model: m.Producto,
+        as: 'producto',
+        attributes: ATRIBUTOS_PRODUCTO,
+        ...(conCategoria && {
+          include: { model: m.Categoria, as: 'categoria', attributes: ['id', 'nombre'] }
+        })
+      }
+    }
+  ];
+
+  const contarPor = (columna, where) =>
+    m.Pedido.findAll({
+      attributes: [columna, [m.sequelize.fn('COUNT', m.sequelize.col('id')), 'count']],
+      where,
+      group: [columna]
+    });
+
+  return {
+    /** Con cliente, empleados y detalles; del más reciente al más antiguo. */
+    listar: ({ clienteId, alcance }) =>
+      m.Pedido.findAll({
+        where: { ...(clienteId ? { cliente_id: clienteId } : {}), ...filtroSucursal(alcance) },
+        include: includeCompleto(),
+        order: [['createdAt', 'DESC']]
+      }),
+
+    /** Pedidos de un cliente con detalles y pago (GET /pedidos/mios). */
+    listarDeCliente: (clienteId) =>
+      m.Pedido.findAll({
+        where: { cliente_id: clienteId },
+        include: [
+          {
+            model: m.DetallePedido,
+            as: 'detalles',
+            include: { model: m.Producto, as: 'producto', attributes: ATRIBUTOS_PRODUCTO }
+          },
+          { model: m.Pago, as: 'pago', attributes: ATRIBUTOS_PAGO },
+          sucursalConRestaurante()
+        ],
+        order: [['id', 'DESC']]
+      }),
+
+    buscarCompleto: (id, alcance, { conCategoria = false } = {}) =>
+      m.Pedido.findOne({ where: porId(id, filtroSucursal(alcance)), include: includeCompleto({ conCategoria }) }),
+
+    buscar: (id, alcance, { atributos } = {}) =>
+      m.Pedido.findOne({ where: porId(id, filtroSucursal(alcance)), ...(atributos && { attributes: atributos }) }),
+
+    /** Pedido con su pago (o null) y su restaurante, sin bloquear. */
+    buscarConPago: (id) =>
+      m.Pedido.findByPk(id, { include: [{ model: m.Pago, as: 'pago' }, sucursalConRestaurante()] }),
+
+    /** SELECT ... FOR UPDATE: nadie más lo cambia hasta terminar `t`. */
+    bloquear: (id, t, alcance) =>
+      m.Pedido.findOne({ where: porId(id, filtroSucursal(alcance)), lock: t.LOCK.UPDATE, transaction: t }),
+
+    crear: (datos, t) => m.Pedido.create(datos, { transaction: t }),
+
+    actualizar: (pedido, datos, t) => pedido.update(datos, { transaction: t }),
+
+    eliminar: async (pedido, t) => {
+      await m.DetallePedido.destroy({ where: { pedido_id: pedido.id }, transaction: t });
+      await pedido.destroy({ transaction: t });
+    },
+
+    crearDetalles: (pedidoId, lineas, t) =>
+      m.DetallePedido.bulkCreate(
+        lineas.map((linea) => ({ ...linea, pedido_id: pedidoId })),
+        { transaction: t }
+      ),
+
+    detalles: (pedidoId, t) => m.DetallePedido.findAll({ where: { pedido_id: pedidoId }, transaction: t }),
+
+    // ------------------------------------------------ Estadísticas (RF-29+)
+
+    contar: (periodo) => m.Pedido.count({ where: filtroPeriodo(periodo) }),
+
+    /** Clientes distintos con pedidos en el alcance (sin fechas ni el consumidor final). */
+    contarClientes: (alcance) =>
+      m.Pedido.count({
+        distinct: true,
+        col: 'cliente_id',
+        where: {
+          [Op.and]: [
+            filtroSucursal(alcance),
+            { cliente_id: { [Op.notIn]: literal('(SELECT id FROM "Clientes" WHERE es_consumidor_final)') } }
+          ]
+        }
+      }),
+
+    /** Suma de pagos aprobados de los pedidos del rango (RN-13). */
+    ingresos: async (periodo) => {
+      const where = filtroPeriodo(periodo);
+      if (Reflect.ownKeys(where).length === 0) {
+        return Number((await m.Pago.sum('valor', { where: { estado: 'aprobado' } })) || 0);
+      }
+      const ids = (await m.Pedido.findAll({ where, attributes: ['id'] })).map((p) => p.id);
+      if (ids.length === 0) return 0;
+      const suma = await m.Pago.sum('valor', { where: { estado: 'aprobado', pedido_id: { [Op.in]: ids } } });
+      return Number(suma || 0);
+    },
+
+    /** [{valor, cantidad}] por estado o por modalidad. */
+    contarPorColumna: async (columna, periodo) =>
+      (await contarPor(columna, filtroPeriodo(periodo))).map((fila) => ({
+        valor: fila[columna],
+        cantidad: Number(fila.getDataValue('count'))
+      })),
+
+    /** Los más vendidos por unidades, sin pedidos cancelados. */
+    masVendidos: async (periodo, limite) => {
+      const filas = await m.DetallePedido.findAll({
+        attributes: ['producto_id', [m.sequelize.fn('SUM', m.sequelize.col('cantidad')), 'total_vendido']],
+        include: [
+          { model: m.Producto, as: 'producto', attributes: ['nombre', 'precio'] },
+          {
+            model: m.Pedido,
+            as: 'pedido',
+            attributes: [],
+            where: { ...filtroPeriodo(periodo), estado: { [Op.ne]: 'cancelado' } }
+          }
+        ],
+        group: ['producto_id', 'producto.id'],
+        order: [[m.sequelize.fn('SUM', m.sequelize.col('cantidad')), 'DESC']],
+        limit: limite
+      });
+      return filas.map((fila) => ({
+        id: fila.producto_id,
+        nombre: fila.producto?.nombre || 'Producto Desconocido',
+        precio: Number(fila.producto?.precio || 0),
+        totalVendido: Number(fila.getDataValue('total_vendido'))
+      }));
+    }
+  };
+};

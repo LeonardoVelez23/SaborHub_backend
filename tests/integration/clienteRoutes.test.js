@@ -3,11 +3,15 @@ import request from 'supertest';
 import app from '../../src/app.js';
 import { Cliente } from '../../src/models/index.js';
 import jwt from 'jsonwebtoken';
+import { VERSION_LEGAL } from '../../src/legal/documentos.js';
 
 // verifyToken consulta el rol vigente en la base; aquí los modelos son
 // simulados, así que se confía en el rol del token.
+// El token de prueba puede traer `nivel` (superadmin: 'plataforma').
 vi.mock('../../src/services/sesionService.js', () => ({
-  rolVigente: vi.fn(async ({ rol }) => rol)
+  crearSesionService: () => ({
+    vigente: async ({ rol, nivel = 'sucursal' }) => ({ rol, nivel, restaurante_id: 1, sucursal_id: 1 })
+  })
 }));
 
 const JWT_SECRET = process.env.JWT_SECRET || 'jwt_secret_resto_logrod_2026';
@@ -24,7 +28,9 @@ vi.mock('../../src/models/index.js', () => ({
   Producto: { findAll: vi.fn() },
   Pedido: { findAll: vi.fn() },
   DetallePedido: { findAll: vi.fn() },
-  Pago: { findAll: vi.fn() }
+  Pago: { findAll: vi.fn() },
+  ClienteRestaurante: { findOne: vi.fn() },
+  Restaurante: {}
 }));
 
 describe('Cliente Routes (/api/v1/clientes)', () => {
@@ -47,7 +53,6 @@ describe('Cliente Routes (/api/v1/clientes)', () => {
         nombres: 'María',
         apellidos: 'López',
         correo_electronico: 'maria@test.com',
-        tipo_cliente: 'Estudiante',
         toJSON: () => ({ id: 1, nombres: 'María' })
       };
       Cliente.create.mockImplementationOnce(async () => mockNuevo);
@@ -59,8 +64,9 @@ describe('Cliente Routes (/api/v1/clientes)', () => {
           nombres: 'María',
           apellidos: 'López',
           correo_electronico: 'maria@test.com',
-          tipo_cliente: 'Estudiante',
-          contrasenia: 'Password123!'
+          contrasenia: 'Password123!',
+          acepta_terminos: true,
+          version_legal: VERSION_LEGAL
         });
 
       expect(res.status).toBe(201);
@@ -80,8 +86,9 @@ describe('Cliente Routes (/api/v1/clientes)', () => {
           nombres: 'María',
           apellidos: 'López',
           correo_electronico: 'existente@test.com',
-          tipo_cliente: 'Estudiante',
-          contrasenia: 'Password123!'
+          contrasenia: 'Password123!',
+          acepta_terminos: true,
+          version_legal: VERSION_LEGAL
         });
 
       expect(res.status).toBe(400);
@@ -151,7 +158,17 @@ describe('Cliente Routes (/api/v1/clientes)', () => {
   });
 
   describe('DELETE /api/v1/clientes/:id', () => {
-    it('debe eliminar un cliente si el usuario es admin', async () => {
+    it('un admin de restaurante no elimina cuentas de clientes (RN-28)', async () => {
+      const res = await request(app)
+        .delete('/api/v1/clientes/1')
+        .set('Authorization', `Bearer ${adminToken}`);
+
+      expect(res.status).toBe(403);
+      expect(Cliente.findByPk).not.toHaveBeenCalled();
+    });
+
+    it('el superadmin elimina un cliente', async () => {
+      const superToken = jwt.sign({ id: 98, rol: 'admin', nivel: 'plataforma' }, JWT_SECRET);
       const mockUser = {
         id: 1,
         destroy: vi.fn().mockResolvedValue(true)
@@ -160,7 +177,7 @@ describe('Cliente Routes (/api/v1/clientes)', () => {
 
       const res = await request(app)
         .delete('/api/v1/clientes/1')
-        .set('Authorization', `Bearer ${adminToken}`);
+        .set('Authorization', `Bearer ${superToken}`);
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);

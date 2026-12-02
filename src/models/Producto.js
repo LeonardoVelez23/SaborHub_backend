@@ -10,10 +10,15 @@ Producto.init({
     primaryKey: true,
     autoIncrement: true
   },
+  // Único en la sucursal.
   codigo: {
     type: DataTypes.STRING(50),
+    allowNull: false
+  },
+  sucursal_id: {
+    type: DataTypes.INTEGER,
     allowNull: false,
-    unique: true
+    references: { model: 'Sucursales', key: 'id' }
   },
   nombre: {
     type: DataTypes.STRING(150),
@@ -55,12 +60,18 @@ Producto.init({
     type: DataTypes.STRING(60),
     allowNull: true,
     validate: { is: /^[a-z0-9_]{1,60}$/ }
+  },
+  // URL pública de la foto subida por el restaurante (Supabase Storage).
+  imagen_url: {
+    type: DataTypes.STRING(500),
+    allowNull: true
   }
 }, {
   sequelize,
   modelName: 'Producto',
   tableName: 'Productos',
-  timestamps: true
+  timestamps: true,
+  indexes: [{ unique: true, fields: ['sucursal_id', 'codigo'] }]
 });
 
 export default Producto;

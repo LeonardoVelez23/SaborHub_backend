@@ -16,6 +16,10 @@ export const config = {
   corsOrigin: process.env.CORS_ORIGIN,
   databaseUrl: process.env.DATABASE_URL,
   jwtSecret: process.env.JWT_SECRET,
+  // Duración de la sesión (formato de jsonwebtoken: 20m, 8h...). Fija desde
+  // el login, sin renovación: al vencer hay que volver a iniciar sesión.
+  sesionCliente: process.env.JWT_EXPIRES_CLIENTE || '20m',
+  sesionPersonal: process.env.JWT_EXPIRES_PERSONAL || '8h',
   // Límite de peticiones en /auth. Solo se desactiva en los tests.
   rateLimitEnabled: process.env.RATE_LIMIT_ENABLED !== 'false',
   // Zona horaria del restaurante: fecha y hora de los pedidos.
@@ -25,6 +29,26 @@ export const config = {
   smtpPort: parseInt(process.env.SMTP_PORT || '587', 10),
   smtpUser: process.env.SMTP_USER || '',
   smtpPass: process.env.SMTP_PASS || '',
-  emailFrom: process.env.EMAIL_FROM || '"Sabor Politécnico" <no-reply@saborpolitecnico.com>',
-  frontendUrl: process.env.FRONTEND_URL || 'http://localhost:4200'
+  emailFrom: process.env.EMAIL_FROM || '"SaborHub" <no-reply@saborhub.com>',
+  // Notificaciones push (RF-46): cuenta de servicio de Firebase, el JSON
+  // tal cual o en base64. Sin ella las notificaciones quedan desactivadas.
+  firebaseServiceAccount: process.env.FIREBASE_SERVICE_ACCOUNT || '',
+  // Pago con tarjeta (RF-22). Sin token y URL de respuesta el pago con
+  // tarjeta queda desactivado (la API responde 503). StoreID es opcional.
+  payphone: {
+    apiUrl: process.env.PAYPHONE_API_URL || 'https://pay.payphonetodoesposible.com',
+    token: process.env.PAYPHONE_TOKEN || '',
+    storeId: process.env.PAYPHONE_STORE_ID || '',
+    // Página pública de este backend: <servidor>/pagos/payphone/retorno
+    responseUrl: process.env.PAYPHONE_RESPONSE_URL || '',
+    // Enlace para volver a la app al terminar (se agrega /pedidos/<id>/pago).
+    appUrl: process.env.APP_DEEP_LINK || 'saborpolitecnico://app'
+  },
+  // Almacenamiento de imágenes de producto en Supabase Storage.
+  // Sin URL o service role key queda desactivado (la API responde 503).
+  supabaseStorage: {
+    url: process.env.SUPABASE_URL || '',
+    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+    bucketProductos: process.env.SUPABASE_BUCKET_PRODUCTOS || 'productos'
+  }
 };

@@ -5,6 +5,9 @@ import sequelize from '../config/database.js';
 // de recuperación (con el OTP cualquiera podría cambiar la contraseña).
 const CAMPOS_PRIVADOS = [
   'contrasenia',
+  // Obsoleto (18-11-2026): ya no se pide ni se muestra; solo sale en la
+  // exportación de datos del cliente (privacidadService).
+  'tipo_cliente',
   'reset_password_token',
   'reset_password_expires',
   'reset_password_attempts'
@@ -50,8 +53,9 @@ Cliente.init({
     allowNull: true
   },
   tipo_cliente: {
+    // Obsoleto: opcional desde la migración 20261118000001.
     type: DataTypes.ENUM('Estudiante', 'Docente', 'Personal Administrativo', 'Persona externa'),
-    allowNull: false
+    allowNull: true
   },
   contrasenia: {
     type: DataTypes.STRING(255),
@@ -64,6 +68,35 @@ Cliente.init({
   reset_password_expires: {
     type: DataTypes.DATE,
     allowNull: true
+  },
+  // Versión de los términos y la política de datos aceptada al registrarse
+  // y cuándo (LOPDP). Null si lo creó el personal desde el panel.
+  legal_version: {
+    type: DataTypes.STRING(20),
+    allowNull: true
+  },
+  legal_aceptado_en: {
+    type: DataTypes.DATE,
+    allowNull: true
+  },
+  // Fecha en que el cliente eliminó su cuenta (datos ya anonimizados).
+  eliminado_en: {
+    type: DataTypes.DATE,
+    allowNull: true
+  },
+  // Cliente genérico de los pedidos presenciales sin datos del comensal
+  // (RN-38): no inicia sesión ni se lista, edita o elimina.
+  es_consumidor_final: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false
+  },
+  // False si la cuenta se creó con Google o Apple y aún no fijó una
+  // contraseña (RN-33). Pasa a true al fijarla (hook en models/index.js).
+  clave_propia: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: true
   },
   // Intentos fallidos con el OTP vigente (máximo OTP_MAX_ATTEMPTS).
   reset_password_attempts: {

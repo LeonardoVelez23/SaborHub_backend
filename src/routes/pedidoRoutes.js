@@ -1,18 +1,21 @@
 import { Router } from 'express';
-import { getAllPedidos, getPedidoById, createPedido, updatePedido, deletePedido, getPedidoStats, getMisPedidos } from '../controllers/pedidoController.js';
+import { getAllPedidos, getPedidoById, createPedido, updatePedido, deletePedido, getMisPedidos } from '../controllers/pedidoController.js';
+import { getPedidoStats } from '../controllers/estadisticasController.js';
 import { verifyToken, restrictTo } from '../middlewares/authMiddleware.js';
+import { GRUPO } from '../utils/roles.js';
 
 const router = Router();
 
 router.use(verifyToken);
 
-router.get('/stats', restrictTo('admin', 'empleado', 'cajero'), getPedidoStats);
-router.get('/mios', restrictTo('cliente'), getMisPedidos);
-router.get('/', restrictTo('cliente', 'admin', 'empleado', 'cajero', 'cocinero', 'mesero'), getAllPedidos);
+router.get('/stats', restrictTo(GRUPO.GESTION), getPedidoStats);
+router.get('/mios', restrictTo(GRUPO.CLIENTE), getMisPedidos);
+router.get('/', restrictTo(GRUPO.CLIENTE, GRUPO.PERSONAL), getAllPedidos);
 router.get('/:id', getPedidoById);
-router.post('/', restrictTo('cliente', 'admin', 'empleado', 'cajero', 'mesero'), createPedido);
+router.post('/', restrictTo(GRUPO.CLIENTE, GRUPO.ATENCION), createPedido);
 // Una vez hecho el pedido, el cliente no puede cancelarlo ni modificarlo.
-router.put('/:id', restrictTo('admin', 'empleado', 'cajero', 'cocinero'), updatePedido);
-router.delete('/:id', restrictTo('admin'), deletePedido);
+// El mesero solo entrega pedidos listos (RN-40, se valida en el servicio).
+router.put('/:id', restrictTo(GRUPO.PERSONAL), updatePedido);
+router.delete('/:id', restrictTo(GRUPO.ADMIN), deletePedido);
 
 export default router;

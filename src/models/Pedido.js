@@ -59,6 +59,18 @@ Pedido.init({
       model: 'Empleados',
       key: 'id'
     }
+  },
+  // Sucursal de sus productos (RN-20).
+  sucursal_id: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    references: { model: 'Sucursales', key: 'id' }
+  },
+  // Mesa de un pedido presencial del personal (RN-39).
+  mesa_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references: { model: 'Mesas', key: 'id' }
   }
 }, {
   sequelize,

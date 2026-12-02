@@ -18,12 +18,14 @@ describe('emailService', () => {
   const originalBrevoKey = config.brevoApiKey;
   const originalSmtpUser = config.smtpUser;
   const originalSmtpPass = config.smtpPass;
+  const originalEmailFrom = config.emailFrom;
 
   afterEach(() => {
     global.fetch = originalFetch;
     config.brevoApiKey = originalBrevoKey;
     config.smtpUser = originalSmtpUser;
     config.smtpPass = originalSmtpPass;
+    config.emailFrom = originalEmailFrom;
     process.env.BREVO_API_KEY = '';
     vi.clearAllMocks();
   });
@@ -39,7 +41,7 @@ describe('emailService', () => {
 
   it('debe enviar correo mediante Brevo API si brevoApiKey está configurada', async () => {
     config.brevoApiKey = 'test_brevo_api_key';
-    config.emailFrom = '"Sabor Politécnico" <admin@espam.edu.ec>';
+    config.emailFrom = '"SaborHub" <no-reply@saborhub.com>';
 
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -49,6 +51,11 @@ describe('emailService', () => {
     const res = await sendPasswordResetEmail('test@espam.edu.ec', '654321', 'María López');
 
     expect(fetch).toHaveBeenCalled();
+    const cuerpo = JSON.parse(fetch.mock.calls[0][1].body);
+    expect(cuerpo.sender).toEqual({ name: 'SaborHub', email: 'no-reply@saborhub.com' });
+    expect(cuerpo.subject).toBe('Restablecer tu contraseña - SaborHub');
+    expect(cuerpo.htmlContent).toContain('SaborHub');
+    expect(cuerpo.htmlContent).not.toContain('Sabor Politécnico');
     expect(res).toEqual({ success: true, messageId: '<brevo-123>' });
   });
 

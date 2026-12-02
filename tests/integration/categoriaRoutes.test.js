@@ -3,11 +3,12 @@ import request from 'supertest';
 import app from '../../src/app.js';
 import { Categoria } from '../../src/models/index.js';
 import jwt from 'jsonwebtoken';
+import { delegarFindOne } from './alcanceMock.js';
 
 // verifyToken consulta el rol vigente en la base; aquí los modelos son
 // simulados, así que se confía en el rol del token.
 vi.mock('../../src/services/sesionService.js', () => ({
-  rolVigente: vi.fn(async ({ rol }) => rol)
+  crearSesionService: () => ({ vigente: async ({ rol }) => ({ rol, restaurante_id: 1, sucursal_id: 1 }) })
 }));
 
 const JWT_SECRET = process.env.JWT_SECRET || 'jwt_secret_resto_logrod_2026';
@@ -16,9 +17,12 @@ vi.mock('../../src/models/index.js', () => ({
   Categoria: {
     findAll: vi.fn(),
     findByPk: vi.fn(),
+    findOne: vi.fn(),
     create: vi.fn(),
     update: vi.fn()
   },
+  Sucursal: { findOne: vi.fn(async () => ({ id: 1, restaurante_id: 1, activa: true, restaurante: { estado: 'activo' } })) },
+  Restaurante: { findByPk: vi.fn(async () => ({ id: 1 })) },
   Cliente: { findOne: vi.fn() },
   Empleado: { findOne: vi.fn() },
   Producto: { findAll: vi.fn() },
@@ -33,6 +37,7 @@ describe('Categoria Routes (/api/v1/categorias)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    delegarFindOne(Categoria);
     adminToken = jwt.sign({ id: 1, rol: 'admin' }, JWT_SECRET);
     clienteToken = jwt.sign({ id: 2, rol: 'cliente' }, JWT_SECRET);
   });
