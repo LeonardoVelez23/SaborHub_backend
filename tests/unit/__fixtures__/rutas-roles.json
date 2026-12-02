@@ -65,6 +65,8 @@
   "productoRoutes.js GET /:id": "-",
   "productoRoutes.js POST /": "admin,cajero,empleado",
   "productoRoutes.js PUT /:id": "admin,cajero,empleado",
+  "productoRoutes.js PUT /:id/imagen": "admin,cajero,empleado",
+  "productoRoutes.js DELETE /:id/imagen": "admin,cajero,empleado",
   "productoRoutes.js DELETE /:id": "admin",
   "restauranteRoutes.js GET /": "admin",
   "restauranteRoutes.js GET /:id": "admin",

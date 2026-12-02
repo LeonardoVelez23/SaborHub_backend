@@ -11,7 +11,7 @@ const ATRIBUTOS_CLIENTE = [
   'es_consumidor_final'
 ];
 const ATRIBUTOS_EMPLEADO = ['id', 'nombres', 'apellidos', 'cargo'];
-const ATRIBUTOS_PRODUCTO = ['id', 'codigo', 'nombre', 'precio', 'imagen_codigo'];
+const ATRIBUTOS_PRODUCTO = ['id', 'codigo', 'nombre', 'precio', 'imagen_codigo', 'imagen_url'];
 const ATRIBUTOS_PAGO = ['id', 'fecha', 'valor', 'metodo_pago', 'numero_referencia', 'estado'];
 
 /** Filtro por fecha del pedido: {desde?, hasta?} en AAAA-MM-DD. */

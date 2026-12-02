@@ -233,6 +233,41 @@ GET /legal/eliminar-cuenta   # enlace web para pedir la eliminación (Google Pla
 
 HTML con los colores de marca, generado con los mismos textos de `src/legal/documentos.js`. Van fuera de `/api/v1`.
 
+### Imágenes de producto
+
+Cada restaurante puede subir una foto propia para sus productos desde el panel de administración; `imagen_codigo` se conserva para compatibilidad con los assets locales de la app móvil. Los `GET` de productos incluyen `imagen_url` (nullable).
+
+```http
+PUT    /api/v1/productos/:id/imagen   # (admin, cajero, empleado) body {imagen: base64, tipo?} — JPEG, PNG o WebP, máx. 1 MB
+DELETE /api/v1/productos/:id/imagen   # (admin, cajero, empleado) quita imagen_url e intenta borrar el archivo
+```
+
+- Respeta el alcance de sucursal/restaurante del usuario (fuera de alcance responde **404**).
+- El tipo real se valida por firma de bytes (JPEG, PNG o WebP); si se envía `tipo`, debe coincidir. Tamaño máximo: **1 MB** tras decodificar (cuerpo JSON hasta 2 MB; mayor responde **413**).
+- El archivo se guarda en `restaurante_<r>/sucursal_<s>/producto_<id>-<timestamp>.<ext>` a través del contrato `AlmacenImagenes` (`src/services/almacen/almacenImagenes.js`), implementado sobre la API REST de Supabase Storage (`src/services/almacen/supabaseStorage.js`, vía `fetch`).
+- Al reemplazar la foto se intenta borrar la anterior (un fallo al borrar solo se registra en el log). Tanto al subir como al quitar la foto se dispara el aviso de catálogo de la sucursal (`avisoCatalogoService`).
+- Si faltan variables de Supabase Storage, `configurado()` devuelve `false` y `PUT /productos/:id/imagen` responde **503**.
+
+**Variables de entorno:**
+
+```env
+SUPABASE_URL=https://<tu-proyecto>.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=<service_role_key>
+SUPABASE_BUCKET_PRODUCTOS=productos
+```
+
+- `SUPABASE_URL`: URL del proyecto en Supabase (Project Settings → API → Project URL).
+- `SUPABASE_SERVICE_ROLE_KEY`: clave `service_role` del proyecto (solo en el backend; nunca exponerla en la app ni en el panel).
+- `SUPABASE_BUCKET_PRODUCTOS`: nombre del bucket público donde se guardan las fotos (opcional; por defecto `productos`).
+
+**Configuración manual del bucket público en Supabase:**
+
+1. Abre el panel de Supabase del proyecto y ve a **Storage → New bucket**.
+2. Crea un bucket llamado `productos` (o el nombre elegido en `SUPABASE_BUCKET_PRODUCTOS`) y marca **Public bucket** para que las URLs `/storage/v1/object/public/<bucket>/...` se puedan descargar directamente desde la app móvil y el panel.
+3. En las opciones del bucket, se recomienda fijar un límite de archivo de **1 MB** y restringir los tipos MIME a `image/jpeg`, `image/png` e `image/webp`.
+4. No habilites escritura para `anon` ni `authenticated` en `storage.objects`: el backend sube y borra archivos con `SUPABASE_SERVICE_ROLE_KEY`; al ser un bucket público, la lectura pública queda disponible sin token.
+5. Copia `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` desde **Project Settings → API** a tu `.env` local (si pruebas contra Storage) y a las variables del servicio en Railway.
+
 ### Caché y aviso de catálogo (app móvil)
 
 **HTTP.** Sin caché en el servidor: solo cabeceras (`src/middlewares/cache.js`).
@@ -249,7 +284,7 @@ HTML con los colores de marca, generado con los mismos textos de `src/legal/docu
 ```
 
 - Android: `priority: normal`. iOS: `content-available: 1`, `apns-priority: 5`, `apns-push-type: background`.
-- Lo disparan: crear, editar o eliminar productos y categorías; el stock que cambia por pedidos (crear, cancelar o eliminar un pedido no cancelado); editar la sucursal; editar el restaurante (avisa a todas sus sucursales).
+- Lo disparan: crear, editar o eliminar productos y categorías (incluido subir o quitar la foto de un producto); el stock que cambia por pedidos (crear, cancelar o eliminar un pedido no cancelado); editar la sucursal; editar el restaurante (avisa a todas sus sucursales).
 - Agrupado: como mucho un aviso cada 10 s por sucursal (`services/avisoCatalogoService.js`). Se programa después del commit y un fallo de FCM solo queda en el log.
 - La app se suscribe al topic de la sucursal elegida (y se da de baja de la anterior) y, al recibirlo, recarga con `If-None-Match`.
 
@@ -348,6 +383,7 @@ El backend corre en Railway y usa la base de datos de Supabase (Supabase solo gu
    - Correo: `BREVO_API_KEY` o `SMTP_*`, y `EMAIL_FROM`.
    - Payphone: `PAYPHONE_TOKEN`, `PAYPHONE_STORE_ID` y `PAYPHONE_RESPONSE_URL=https://<dominio-railway>/pagos/payphone/retorno`.
    - Firebase: `FIREBASE_SERVICE_ACCOUNT` con el JSON de la cuenta de servicio de Firebase (en una línea o en base64: `base64 -w0 cuenta.json`). La usan las notificaciones push y la verificación del ingreso con Google o Apple (`/auth/social*`). Sin ella no se envían notificaciones, las rutas sociales responden 503 `social_no_disponible` y todo lo demás funciona.
+   - Imágenes de producto (Supabase Storage): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` y opcionalmente `SUPABASE_BUCKET_PRODUCTOS` (por defecto `productos`). Sin ellas `PUT /api/v1/productos/:id/imagen` responde 503 y el resto de la API funciona normalmente.
    - `PORT` no se configura: lo pone Railway.
 3. **Settings → Networking → Generate Domain**: da `https://<nombre>.up.railway.app`.
 4. Las migraciones no corren al desplegar: se aplican a Supabase desde el PC con `npx sequelize-cli db:migrate` (el `.env` apunta a Supabase).

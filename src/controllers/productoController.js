@@ -1,4 +1,4 @@
-import { productoService } from '../dependencias.js';
+import { productoImagenService, productoService } from '../dependencias.js';
 
 /** Productos: solo HTTP (reglas en services/productoService.js). */
 
@@ -40,6 +40,24 @@ export const deleteProducto = async (req, res, next) => {
   try {
     await productoService.eliminar(req.params.id, req.user);
     res.status(200).json({ success: true, message: 'Producto eliminado correctamente' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const subirImagenProducto = async (req, res, next) => {
+  try {
+    const data = await productoImagenService.subir(req.params.id, req.user, req.body ?? {});
+    res.status(200).json({ success: true, message: 'Imagen de producto actualizada correctamente', data });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const eliminarImagenProducto = async (req, res, next) => {
+  try {
+    const data = await productoImagenService.eliminar(req.params.id, req.user);
+    res.status(200).json({ success: true, message: 'Imagen de producto eliminada correctamente', data });
   } catch (error) {
     next(error);
   }

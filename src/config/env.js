@@ -43,5 +43,12 @@ export const config = {
     responseUrl: process.env.PAYPHONE_RESPONSE_URL || '',
     // Enlace para volver a la app al terminar (se agrega /pedidos/<id>/pago).
     appUrl: process.env.APP_DEEP_LINK || 'saborpolitecnico://app'
+  },
+  // Almacenamiento de imágenes de producto en Supabase Storage.
+  // Sin URL o service role key queda desactivado (la API responde 503).
+  supabaseStorage: {
+    url: process.env.SUPABASE_URL || '',
+    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+    bucketProductos: process.env.SUPABASE_BUCKET_PRODUCTOS || 'productos'
   }
 };

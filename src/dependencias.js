@@ -35,6 +35,8 @@ import { crearPedidoService } from './services/pedidoService.js';
 import { crearEstadisticasService } from './services/estadisticasService.js';
 import { crearPagoService } from './services/pagoService.js';
 import { crearProductoService } from './services/productoService.js';
+import { crearProductoImagenService } from './services/productoImagenService.js';
+import { crearAlmacenSupabase } from './services/almacen/supabaseStorage.js';
 import { crearCategoriaService } from './services/categoriaService.js';
 import { crearClienteService } from './services/clienteService.js';
 import { crearEmpleadoService } from './services/empleadoService.js';
@@ -161,9 +163,19 @@ export const pagoService = crearPagoService({
   politicas
 });
 
+/** Cambiar de almacén = cambiar esta línea (contrato en almacen/almacenImagenes.js). */
+const almacenImagenes = crearAlmacenSupabase(config.supabaseStorage);
+
 export const productoService = crearProductoService({
   productos: repositorios.productos,
   categorias: repositorios.categorias,
+  sucursales: repositorios.sucursales,
+  avisos
+});
+
+export const productoImagenService = crearProductoImagenService({
+  almacen: almacenImagenes,
+  productos: repositorios.productos,
   sucursales: repositorios.sucursales,
   avisos
 });

@@ -230,6 +230,12 @@ export const openapi = {
             pattern: '^[a-z0-9_]{1,60}$',
             description: 'Nombre del archivo WebP en assets/images/productos/ de la app.'
           },
+          imagen_url: {
+            type: ['string', 'null'],
+            format: 'uri',
+            maxLength: 500,
+            description: 'URL pública de la foto subida por el restaurante en Supabase Storage.'
+          },
           categoria: { type: 'object', properties: { id: { type: 'integer' }, nombre: { type: 'string' } } },
           createdAt: { type: 'string', format: 'date-time' },
           updatedAt: { type: 'string', format: 'date-time' }
@@ -333,7 +339,8 @@ export const openapi = {
               codigo: { type: 'string' },
               nombre: { type: 'string' },
               precio: { type: 'number' },
-              imagen_codigo: { type: ['string', 'null'] }
+              imagen_codigo: { type: ['string', 'null'] },
+              imagen_url: { type: ['string', 'null'], format: 'uri' }
             }
           }
         }
@@ -438,7 +445,7 @@ export const openapi = {
               cantidad: { type: 'integer', minimum: 1, maximum: 50 },
               producto: {
                 type: 'object',
-                description: 'Datos vigentes: id, nombre, precio, cantidad_disponible, estado, imagen_codigo'
+                description: 'Datos vigentes: id, nombre, precio, cantidad_disponible, estado, imagen_codigo, imagen_url'
               }
             }
           })
@@ -867,6 +874,52 @@ export const openapi = {
         summary: 'Eliminar producto (falla si está en pedidos)',
         ...protegido(GRUPO.ADMIN),
         responses: { ...ok('Eliminado', undefined), ...E400, ...E401, ...E403, ...E404 }
+      }
+    },
+    '/productos/{id}/imagen': {
+      parameters: [idParam()],
+      put: {
+        tags: ['Catálogo'],
+        summary: 'Subir o reemplazar la imagen de un producto',
+        description:
+          'Base64 sin prefijo data:. Máx. 1 MB decodificada (cuerpo JSON hasta 2 MB). El tipo se valida por los bytes (JPEG, PNG o WebP); si se envía tipo, debe coincidir. Guarda en restaurante_<r>/sucursal_<s>/producto_<id>-<timestamp>.<ext>, actualiza imagen_url, intenta borrar la anterior y dispara el aviso de catálogo de la sucursal.',
+        'x-reglas': ['RN-21'],
+        ...protegido(GRUPO.GESTION),
+        ...cuerpo({
+          type: 'object',
+          required: ['imagen'],
+          properties: {
+            imagen: { type: 'string', contentEncoding: 'base64' },
+            tipo: {
+              enum: ['image/jpeg', 'image/png', 'image/webp'],
+              description: 'Opcional; si se envía, debe coincidir con el tipo real detectado en los bytes.'
+            }
+          }
+        }),
+        responses: {
+          ...ok('Imagen actualizada', ref('Producto')),
+          ...E400,
+          ...E401,
+          ...E403,
+          ...E404,
+          ...error('413', 'La imagen supera el tamaño máximo de 1 MB'),
+          ...error('502', 'Error al subir la imagen al almacenamiento'),
+          ...error('503', 'El almacenamiento de imágenes no está configurado')
+        }
+      },
+      delete: {
+        tags: ['Catálogo'],
+        summary: 'Quitar la imagen de un producto',
+        description:
+          'Pone imagen_url en null, intenta borrar el archivo en el almacenamiento (un fallo al borrar solo se registra) y dispara el aviso de catálogo de la sucursal.',
+        'x-reglas': ['RN-21'],
+        ...protegido(GRUPO.GESTION),
+        responses: {
+          ...ok('Imagen eliminada', ref('Producto')),
+          ...E401,
+          ...E403,
+          ...E404
+        }
       }
     },
 

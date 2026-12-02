@@ -60,6 +60,11 @@ Producto.init({
     type: DataTypes.STRING(60),
     allowNull: true,
     validate: { is: /^[a-z0-9_]{1,60}$/ }
+  },
+  // URL pública de la foto subida por el restaurante (Supabase Storage).
+  imagen_url: {
+    type: DataTypes.STRING(500),
+    allowNull: true
   }
 }, {
   sequelize,

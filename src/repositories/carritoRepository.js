@@ -1,6 +1,6 @@
 import { Op } from 'sequelize';
 
-const ATRIBUTOS_PRODUCTO = ['id', 'nombre', 'precio', 'cantidad_disponible', 'estado', 'imagen_codigo', 'sucursal_id'];
+const ATRIBUTOS_PRODUCTO = ['id', 'nombre', 'precio', 'cantidad_disponible', 'estado', 'imagen_codigo', 'imagen_url', 'sucursal_id'];
 
 /** Carrito guardado del cliente (RF-13). */
 export const crearCarritoRepository = (m) => ({
