@@ -37,13 +37,15 @@ const salida = new Writable({
 const rl = readline.createInterface({ input: process.stdin, output: salida, terminal: process.stdin.isTTY });
 const preguntar = (texto, { secreto = false } = {}) =>
   new Promise((resolve) => {
-    process.stdout.write(texto);
-    oculto = secreto;
-    rl.question('', (r) => {
+    // El texto va como prompt de readline (escrito aparte, la terminal lo borraba al
+    // redibujar la línea); `question` lo escribe en el acto y luego se oculta el eco.
+    oculto = false;
+    rl.question(texto, (r) => {
       oculto = false;
       if (secreto) process.stdout.write('\n');
       resolve(r);
     });
+    oculto = secreto;
   });
 
 const mostrar = (e) => `  - ${e.correo_electronico} (${e.nombres} ${e.apellidos})`;
