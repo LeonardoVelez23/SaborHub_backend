@@ -3,6 +3,8 @@ import { RegistroDuplicado } from '../errors/RegistroDuplicado.js';
 import { alcanceDe } from './alcance.js';
 import { abiertaEn, validarHorario } from './horario.js';
 import { SIN_AVISOS } from './avisoCatalogoService.js';
+import { ahoraLocal } from '../utils/reloj.js';
+import * as membresia from './membresia.js';
 
 /** Texto obligatorio recortado, con largo máximo. */
 export const textoObligatorio = (valor, campo, max) => {
@@ -47,7 +49,12 @@ export const coordenadasDe = ({ latitud, longitud }) => {
  * Restaurantes (RF-35). Solo el superadmin los crea, suspende o reactiva
  * (RN-24); el administrador de un restaurante edita sus datos de contacto.
  */
-export const crearRestauranteService = ({ restaurantes, avisos = SIN_AVISOS, reloj = () => new Date() }) => {
+export const crearRestauranteService = ({
+  restaurantes,
+  avisos = SIN_AVISOS,
+  reloj = () => new Date(),
+  hoy = () => ahoraLocal().fecha
+}) => {
   const nivel = (usuario) => alcanceDe(usuario).nivel;
 
   /** Plataforma: todos; el resto del personal, solo el suyo. */
@@ -57,6 +64,17 @@ export const crearRestauranteService = ({ restaurantes, avisos = SIN_AVISOS, rel
     if (nivel(usuario) !== 'plataforma') {
       throw new ErrorNegocio('Solo el administrador de la plataforma puede hacer esto', 403);
     }
+  };
+
+  /** Lo que se publica de un restaurante: sus datos más membresía y total de sucursales. */
+  const publico = (fila) => {
+    const datos = fila.toJSON ? fila.toJSON() : { ...fila };
+    return {
+      ...datos,
+      membresia_vence_en: datos.membresia_vence_en ?? null,
+      ...membresia.resumenMembresia(datos.membresia_vence_en, hoy()),
+      sucursales_total: Number(datos.sucursales_total ?? 0)
+    };
   };
 
   const datosDe = (entrada, { nuevo }) => {
@@ -84,12 +102,17 @@ export const crearRestauranteService = ({ restaurantes, avisos = SIN_AVISOS, rel
   };
 
   return {
-    listar: (usuario) => restaurantes.listar(filtroDe(usuario)),
+    /** `estadoMembresia` (opcional) filtra por sin_fecha, al_dia, por_vencer o vencida. */
+    listar: async (usuario, estadoMembresia) => {
+      const buscado = membresia.filtroDe(estadoMembresia);
+      const lista = (await restaurantes.listar(filtroDe(usuario))).map(publico);
+      return buscado ? lista.filter((r) => r.membresia_estado === buscado) : lista;
+    },
 
     obtener: async (id, usuario) => {
       const restaurante = await restaurantes.buscar(id, filtroDe(usuario));
       if (!restaurante) throw new ErrorNegocio('Restaurante no encontrado', 404);
-      return restaurante;
+      return publico(restaurante);
     },
 
     /** Estado del restaurante vigente de la sesión, para que su personal vea el aviso de suspensión. */
@@ -99,12 +122,31 @@ export const crearRestauranteService = ({ restaurantes, avisos = SIN_AVISOS, rel
         : null;
       if (!restaurante) throw new ErrorNegocio('Sin restaurante asignado', 404);
       const { id, nombre, estado, motivo_suspension, suspendido_en } = restaurante;
-      return { id, nombre, estado, motivo_suspension: motivo_suspension ?? null, suspendido_en: suspendido_en ?? null };
+      return {
+        id,
+        nombre,
+        estado,
+        motivo_suspension: motivo_suspension ?? null,
+        suspendido_en: suspendido_en ?? null,
+        ...membresia.resumenMembresia(restaurante.membresia_vence_en, hoy())
+      };
     },
 
     crear: async (usuario, entrada) => {
       soloSuperadmin(usuario);
-      return unico(() => restaurantes.crear(datosDe(entrada, { nuevo: true })));
+      const creado = await unico(() => restaurantes.crear(datosDe(entrada, { nuevo: true })));
+      return publico(await restaurantes.buscar(creado.id, {}));
+    },
+
+    /** Suma meses a la membresía (solo superadmin): desde el vencimiento si sigue vigente, si no desde hoy. */
+    renovarMembresia: async (id, usuario, entrada = {}) => {
+      soloSuperadmin(usuario);
+      const meses = membresia.mesesDe(entrada.meses);
+      const restaurante = await restaurantes.buscar(id, filtroDe(usuario));
+      if (!restaurante) throw new ErrorNegocio('Restaurante no encontrado', 404);
+      const nueva = membresia.renovar(restaurante.membresia_vence_en, hoy(), meses);
+      await restaurantes.actualizar(restaurante, { membresia_vence_en: nueva });
+      return publico(await restaurantes.buscar(restaurante.id, {}));
     },
 
     /** Datos: superadmin o su administrador. Estado: solo el superadmin. */
@@ -126,6 +168,10 @@ export const crearRestauranteService = ({ restaurantes, avisos = SIN_AVISOS, rel
         if (!suspendido) throw new ErrorNegocio('motivo_suspension solo aplica a un restaurante suspendido');
         datos.motivo_suspension = textoObligatorio(entrada.motivo_suspension, 'motivo_suspension', 500);
       }
+      if (entrada.membresia_vence_en !== undefined) {
+        soloSuperadmin(usuario);
+        datos.membresia_vence_en = membresia.vencimientoDe(entrada.membresia_vence_en);
+      }
       if (datos.estado === 'activo') {
         datos.motivo_suspension = null;
         datos.suspendido_en = null;
@@ -135,7 +181,7 @@ export const crearRestauranteService = ({ restaurantes, avisos = SIN_AVISOS, rel
       const actualizado = await unico(() => restaurantes.actualizar(restaurante, datos));
       // Nombre o estado del restaurante se ven en el menú de cada sucursal.
       avisos.restaurante(restaurante.id);
-      return actualizado;
+      return publico(await restaurantes.buscar(actualizado.id, {}));
     }
   };
 };

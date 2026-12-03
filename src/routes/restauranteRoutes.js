@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getRestaurantes, getRestaurante, getEstadoPropio, createRestaurante, updateRestaurante } from '../controllers/restauranteController.js';
+import { getRestaurantes, getRestaurante, getEstadoPropio, createRestaurante, updateRestaurante, renovarMembresia } from '../controllers/restauranteController.js';
 import { verifyToken, restrictTo } from '../middlewares/authMiddleware.js';
 import { GRUPO } from '../utils/roles.js';
 
@@ -11,6 +11,7 @@ router.get('/', verifyToken, restrictTo(GRUPO.ADMIN), getRestaurantes);
 router.get('/mio/estado', verifyToken, restrictTo(GRUPO.PERSONAL), getEstadoPropio);
 router.get('/:id', verifyToken, restrictTo(GRUPO.ADMIN), getRestaurante);
 router.post('/', verifyToken, restrictTo(GRUPO.ADMIN), createRestaurante);
+router.post('/:id/membresia/renovar', verifyToken, restrictTo(GRUPO.ADMIN), renovarMembresia);
 router.put('/:id', verifyToken, restrictTo(GRUPO.ADMIN), updateRestaurante);
 
 export default router;

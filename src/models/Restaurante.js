@@ -13,7 +13,8 @@ Restaurante.init(
     correo_electronico: { type: DataTypes.STRING(150), allowNull: true },
     estado: { type: DataTypes.ENUM('activo', 'suspendido'), allowNull: false, defaultValue: 'activo' },
     motivo_suspension: { type: DataTypes.TEXT, allowNull: true },
-    suspendido_en: { type: DataTypes.DATE, allowNull: true }
+    suspendido_en: { type: DataTypes.DATE, allowNull: true },
+    membresia_vence_en: { type: DataTypes.DATEONLY, allowNull: true }
   },
   { sequelize, modelName: 'Restaurante', tableName: 'Restaurantes', timestamps: true }
 );
