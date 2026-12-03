@@ -1,6 +1,6 @@
 import { ErrorNegocio } from '../errors/ErrorNegocio.js';
 import { RegistroDuplicado } from '../errors/RegistroDuplicado.js';
-import { cambioDeContrasenia, comprobarDuenio, opcional, sinContrasenia, validarPolitica } from './cuentas.js';
+import { cambioDeContrasenia, comprobarDuenio, correoDePersonal, opcional, sinContrasenia, validarPolitica } from './cuentas.js';
 import { politicas as politicasBase } from './politicas.js';
 import { esCliente } from '../utils/roles.js';
 
@@ -44,6 +44,7 @@ const conAfiliacion = (cliente) => {
  */
 export const crearClienteService = ({
   clientes,
+  empleados,
   afiliacion,
   otps,
   contrasenias,
@@ -95,12 +96,15 @@ export const crearClienteService = ({
       aceptacionLegal = { legal_version: versionLegal, legal_aceptado_en: ahora() };
     }
 
+    const correo = correo_electronico.trim().toLowerCase();
+    if (await empleados.porCorreo(correo)) throw correoDePersonal();
+
     const cliente = await unico(async () =>
       clientes.crear({
         identificacion: identificacion.trim(),
         nombres: nombres.trim(),
         apellidos: apellidos.trim(),
-        correo_electronico: correo_electronico.trim().toLowerCase(),
+        correo_electronico: correo,
         telefono: opcional(telefono),
         contrasenia: await contrasenias.hash(contrasenia),
         ...aceptacionLegal
@@ -123,6 +127,11 @@ export const crearClienteService = ({
     if (!cliente) throw noEncontrado();
     if (cliente.es_consumidor_final) throw consumidorFinalFijo();
 
+    const correoNuevo = correo_electronico?.trim().toLowerCase();
+    if (correoNuevo && correoNuevo !== cliente.correo_electronico && (await empleados.porCorreo(correoNuevo))) {
+      throw correoDePersonal();
+    }
+
     const cambio = await cambioDeContrasenia(
       { cuenta: cliente, contrasenia: datos.contrasenia, otp: datos.otp, sinOtp: politicas.puede(usuario, 'cliente.administrar_cuenta') },
       { otps, contrasenias }
@@ -133,7 +142,7 @@ export const crearClienteService = ({
         identificacion: identificacion?.trim() ?? cliente.identificacion,
         nombres: nombres?.trim() ?? cliente.nombres,
         apellidos: apellidos?.trim() ?? cliente.apellidos,
-        correo_electronico: correo_electronico?.trim().toLowerCase() ?? cliente.correo_electronico,
+        correo_electronico: correoNuevo ?? cliente.correo_electronico,
         telefono: telefono !== undefined ? opcional(telefono) : cliente.telefono,
         ...cambio
       })

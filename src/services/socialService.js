@@ -1,6 +1,7 @@
 import { ErrorNegocio } from '../errors/ErrorNegocio.js';
 import { RegistroDuplicado } from '../errors/RegistroDuplicado.js';
-import { opcional } from './cuentas.js';
+import { correoDePersonal, opcional } from './cuentas.js';
+import { crearEmisorSesion } from './emisorSesion.js';
 
 /**
  * Ingreso con Google o Apple (DERCAS M1, RF-49 a RF-51, RN-32 a RN-34).
@@ -9,7 +10,14 @@ import { opcional } from './cuentas.js';
  * de ID; aquí se verifica (`verificador`, firebase/verificadorIdentidad.js)
  * y la cuenta se identifica por (proveedor, uid), nunca solo por el correo:
  * un correo que coincide no une cuentas sin la contraseña (RF-51).
- * El personal no entra por aquí: solo con correo y contraseña.
+ *
+ * Personal: si el correo (verificado por el proveedor) es exactamente el de
+ * un empleado, entra como personal con la misma sesión que el login con
+ * contraseña (`{token, user}`, JWT de personal, mismo alcance). El personal
+ * tiene prioridad sobre un cliente con el mismo correo. Solo se lee: no se
+ * crea ni se vincula nada en Empleados, y un correo NO verificado nunca
+ * abre una cuenta de personal. Nunca se crea un cliente con el correo de un
+ * empleado (`correo_de_personal`). No se registran correos en los logs.
  */
 
 /** `firebase.sign_in_provider` → proveedor guardado. */
@@ -74,9 +82,11 @@ export const crearSocialService = ({
   verificador,
   identidades,
   clientes,
+  empleados,
   contrasenias,
   transacciones,
   emitirToken,
+  rolDeCargo,
   versionLegal,
   ahora = () => new Date(),
   registro = console
@@ -104,7 +114,12 @@ export const crearSocialService = ({
   const vigente = (cliente) => Boolean(cliente) && !cliente.eliminado_en && !cliente.es_consumidor_final;
 
   /** Igual que el inicio de sesión con contraseña (RF-02). */
-  const sesion = (cliente) => ({ token: emitirToken(cliente, 'cliente'), user: { ...cliente.toJSON(), rol: 'cliente' } });
+  const emisor = crearEmisorSesion({ emitirToken, rolDeCargo });
+  const sesion = emisor.cliente;
+
+  /** Empleado con el correo verificado por el proveedor, o null. */
+  const personalDe = (identidad) =>
+    identidad.correo && identidad.correoVerificado ? empleados.porCorreo(identidad.correo) : null;
 
   /** Identidad cuyo cliente ya no existe o fue eliminado: se descarta. */
   const descartarHuerfana = async (existente, t) => {
@@ -130,12 +145,15 @@ export const crearSocialService = ({
     confirmarReciente,
 
     /**
-     * Entra con una identidad ya vinculada. Si no lo está: 409
+     * Entra como personal si el correo verificado es de un empleado; si no,
+     * con una identidad ya vinculada. Si no lo está: 409
      * `vincular_cuenta` si el correo (verificado) ya es de un cliente, o
      * 409 `completar_registro` con lo que el proveedor sabe de la persona.
      */
     entrar: async ({ id_token: idToken } = {}) => {
       const identidad = await verificar(idToken);
+      const empleado = await personalDe(identidad);
+      if (empleado) return emisor.personal(empleado);
       const existente = await identidades.buscar(identidad.proveedor, identidad.uid);
       if (existente && vigente(existente.cliente)) return sesion(existente.cliente);
 
@@ -170,6 +188,7 @@ export const crearSocialService = ({
       if (datos.version_legal !== versionLegal) {
         throw new ErrorNegocio('Los términos y condiciones se actualizaron. Revísalos y acéptalos de nuevo.');
       }
+      if (await empleados.porCorreo(identidad.correo)) throw correoDePersonal();
 
       const existente = await identidades.buscar(identidad.proveedor, identidad.uid);
       if (existente && vigente(existente.cliente)) {

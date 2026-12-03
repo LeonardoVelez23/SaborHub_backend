@@ -11,6 +11,12 @@ export const validarPolitica = (contrasenia) => {
   if (error) throw new ErrorNegocio(error);
 };
 
+/** El correo es de un empleado: nunca se crea un cliente con él (socialService, clienteService). */
+export const correoDePersonal = () =>
+  new ErrorNegocio('Este correo pertenece a una cuenta del personal. Entra con ella desde Google.', 409, {
+    codigo: 'correo_de_personal'
+  });
+
 /** Texto recortado, o null si viene vacío. */
 export const opcional = (valor) => valor?.trim() || null;
 

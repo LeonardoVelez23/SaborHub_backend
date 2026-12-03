@@ -13,18 +13,33 @@ export const crearCuentaRepository = (m) => {
   });
 
   return {
-    /** {cuenta, esCliente} o null. El consumidor final nunca ingresa (RN-38). */
+    /**
+     * Todas las cuentas que coinciden con el texto, cliente primero:
+     * [{cuenta, esCliente}] (puede haber una de cada tipo con el mismo
+     * correo). El consumidor final nunca ingresa (RN-38).
+     */
     paraIngresar: async (texto) => {
       const { where } = porCorreoOIdentificacion(texto);
+      const candidatas = [];
       const cliente = await m.Cliente.findOne({ where: { ...where, es_consumidor_final: false } });
-      if (cliente) return { cuenta: cliente, esCliente: true };
+      if (cliente) candidatas.push({ cuenta: cliente, esCliente: true });
       const empleado = await m.Empleado.findOne(porCorreoOIdentificacion(texto));
-      return empleado ? { cuenta: empleado, esCliente: false } : null;
+      if (empleado) candidatas.push({ cuenta: empleado, esCliente: false });
+      return candidatas;
     },
 
-    porCorreo: async (correo) =>
-      (await m.Cliente.findOne({ where: { correo_electronico: correo, es_consumidor_final: false } })) ??
-      (await m.Empleado.findOne({ where: { correo_electronico: correo } })),
+    /**
+     * Cuenta a la que va el código de recuperación. Con cliente y empleado
+     * del mismo correo: el cliente solo si tiene contraseña propia; si su
+     * cuenta nació con Google (sin contraseña propia) el código es del
+     * empleado, que si no quedaría sin forma de recuperar la suya. Es
+     * determinista: pedir y usar el código elige la misma cuenta.
+     */
+    porCorreo: async (correo) => {
+      const cliente = await m.Cliente.findOne({ where: { correo_electronico: correo, es_consumidor_final: false } });
+      if (cliente?.clave_propia) return cliente;
+      return (await m.Empleado.findOne({ where: { correo_electronico: correo } })) ?? cliente;
+    },
 
     /** Lo mínimo para validar una sesión. */
     clienteDeSesion: (id) => m.Cliente.findByPk(id, { attributes: ['id', 'eliminado_en'] }),

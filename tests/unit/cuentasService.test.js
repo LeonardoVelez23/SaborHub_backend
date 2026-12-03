@@ -23,7 +23,7 @@ const CLAVE = 'Nueva#2026';
 
 describe('Cuentas de clientes y empleados (RF-01, RF-06, RF-07)', () => {
   it('el registro exige aceptar la versión vigente; el personal no acepta por el cliente', async () => {
-    const svc = crearClienteService({ clientes: repo([]), otps: otps(), contrasenias, versionLegal: 'v2', ahora: () => new Date(0) });
+    const svc = crearClienteService({ empleados: { porCorreo: async () => null }, clientes: repo([]), otps: otps(), contrasenias, versionLegal: 'v2', ahora: () => new Date(0) });
     const datos = { identificacion: '1', nombres: 'Ana', apellidos: 'Paz', correo_electronico: ' ANA@X.COM ', contrasenia: CLAVE };
     await expect(svc.crear(null, datos)).rejects.toThrow('Debes aceptar');
     await expect(svc.crear(null, { ...datos, acepta_terminos: true, version_legal: 'v1' })).rejects.toThrow('se actualizaron');
@@ -36,7 +36,7 @@ describe('Cuentas de clientes y empleados (RF-01, RF-06, RF-07)', () => {
   it('cambiar la propia contraseña pide el OTP, revisando antes la política', async () => {
     const o = otps();
     const ana = { id: 1, nombres: 'Ana' };
-    const svc = crearClienteService({ clientes: repo([ana]), otps: o, contrasenias, versionLegal: 'v2' });
+    const svc = crearClienteService({ empleados: { porCorreo: async () => null }, clientes: repo([ana]), otps: o, contrasenias, versionLegal: 'v2' });
     const yo = { id: 1, rol: 'cliente' };
     await expect(svc.actualizar(1, yo, { contrasenia: 'debil', otp: '000000' })).rejects.toThrow('8 caracteres');
     expect(o.verificar).not.toHaveBeenCalled(); // no gasta un intento
