@@ -1,4 +1,8 @@
-# Logrod Backend
+# SaborHub — Backend (API)
+
+**Una plataforma de pedidos anticipados multi-restaurante para retiro y consumo en el local, que integra la operación del restaurante (mesas, cocina y caja).**
+
+Este repo es la **API** (Express + Sequelize) que usan la app móvil y el panel web del personal.
 
 Backend API del proyecto Logrod, construida con Express.js y preparada para servir como punto de entrada principal de la aplicación.
 
@@ -110,6 +114,27 @@ npm test
 ```
 
 Otra base: `TEST_DATABASE_URL=postgres://.../algo_test npm test` (el nombre debe terminar en `_test`).
+
+## Superadmin de la plataforma
+
+Solo la dueña de la plataforma es superadmin (una o más cuentas suyas). La API nunca asigna, quita ni elimina ese cargo (403): se hace desde el servidor, con el correo como argumento:
+
+```bash
+railway run -- npm run superadmin -- <correo>
+```
+
+Si el correo es de un empleado, le pone el cargo `superadmin` (sin restaurante ni sucursal); si no existe, lo crea pidiendo nombres, apellidos, identificación y contraseña (sin eco). Lista los superadmins actuales y pide confirmación (s/N) antes de escribir. Si ya hay otro, no toca a nadie: con `--adicional` suma este y los dos quedan como superadmin (otra cuenta de la misma dueña); con `--unico` lo pasa al cargo `admin` sin sucursal (queda sin acceso a datos hasta que se reubique). `--si` omite la confirmación.
+
+## Control de acceso (RBAC multi-tenant)
+
+RBAC jerárquico multi-tenant con reglas contextuales (DERCAS 7.4, RN-21, RN-24, RN-44, RN-58):
+
+- **Rol**: cada ruta declara sus roles con `restrictTo(GRUPO.X)` (`src/utils/roles.js`); `tests/unit/rutasRoles.test.js` compara las rutas con `tests/unit/__fixtures__/rutas-roles.json` y falla si un permiso cambia.
+- **Reglas finas**: `puede(usuario, acción, contexto)` en `src/services/politicas.js` (mesero solo entrega listos, cliente solo ve lo suyo, etc.); un permiso nuevo es una fila de la tabla.
+- **Alcance**: el cargo fija el nivel (plataforma, restaurante o sucursal) y `src/repositories/alcance.js` lo aplica en un solo lugar; fuera del alcance, 404. Rol y cargo se leen de la base en cada petición.
+- **Suspensión de restaurantes**: el superadmin suspende con `PUT /restaurantes/{id}` (`estado` + `motivo_suspension` opcional, 1–500 caracteres; guarda `suspendido_en`); reactivar borra ambos. El personal ve el aviso con `GET /restaurantes/mio/estado`; `GET /sucursales` nunca expone el motivo.
+- **Superadmin único**: solo con `npm run superadmin -- <correo>` (sección anterior); la API nunca lo asigna.
+- Pruebas: `tests/aislamiento.test.js`, `tests/unit/politicas.test.js`, `tests/unit/superadminService.test.js`.
 
 ## Ejecutar el proyecto
 
@@ -374,7 +399,7 @@ La cuenta del cliente es de la **plataforma**; cada restaurante tiene una **afil
 
 El backend corre en Railway y usa la base de datos de Supabase (Supabase solo guarda los datos). `railway.json` define el arranque (`npm start`) y el health check (`/api/v1/health`).
 
-1. En el proyecto de Railway: **New → GitHub Repo → `logrod_backend`**, rama `develop` (o `main` cuando se publique una versión).
+1. En el proyecto de Railway: **New → GitHub Repo → `logrod_backend`**, rama `main` (producción: se despliega cada versión publicada al fusionar `develop` en `main`).
 2. **Variables** del servicio:
    - `NODE_ENV=production`
    - `DATABASE_URL`: la misma de Supabase del `.env` (pooler, puerto 5432).

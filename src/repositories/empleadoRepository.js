@@ -21,6 +21,12 @@ export const crearEmpleadoRepository = (m) => ({
   buscarSinContrasenia: (id, alcance) =>
     m.Empleado.findOne({ where: porId(id, filtroEmpleados(alcance)), attributes: SIN_CONTRASENIA }),
 
+  /** Sin filtro de alcance: solo para administración desde el servidor. */
+  porCorreo: (correo) => m.Empleado.findOne({ where: { correo_electronico: correo } }),
+
+  /** Empleados con ese cargo exacto, sin contraseña. */
+  conCargo: (cargo) => m.Empleado.findAll({ where: { cargo }, attributes: SIN_CONTRASENIA, order: [['id', 'ASC']] }),
+
   crear: (datos) => sinDuplicados(() => m.Empleado.create(datos)),
 
   actualizar: (empleado, datos) => sinDuplicados(() => empleado.update(datos)),

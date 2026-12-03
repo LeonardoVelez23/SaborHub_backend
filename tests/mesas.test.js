@@ -207,6 +207,16 @@ describe('Personal en la app (M9)', () => {
       expect(cobro.status).toBe(403);
     });
 
+    it('el cocinero no registra pagos (RN-40); el cajero tiene permiso', async () => {
+      const { body } = await pedirEnMesa(tokenMesero, producto, { mesa_id: mesa4.id });
+      const pago = { pedido_id: body.data.id, fecha: '2026-11-24T12:00:00Z', valor: 5, metodo_pago: 'efectivo' };
+      const cobrar = (token) => api().post('/api/v1/pagos').set(auth(token)).send(pago);
+
+      expect((await cobrar(tokenCocinero)).status).toBe(403);
+      // El cajero sí tiene permiso (puede fallar por reglas del pago, nunca por rol).
+      expect((await cobrar(tokenCajero)).status).not.toBe(403);
+    });
+
     it('un pedido con mesa no pasa a "en línea"', async () => {
       const { body } = await pedirEnMesa(tokenMesero, producto, { mesa_id: mesa4.id });
       const res = await cambiar(tokenCajero, body.data.id, { modalidad: 'en línea' });

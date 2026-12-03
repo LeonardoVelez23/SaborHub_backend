@@ -5,7 +5,7 @@ import { defineRailway, github, project, service } from "railway/iac";
 export const partial = "logrod_backend";
 export default defineRailway(() => {
   const logrod_backend = service("logrod_backend", {
-    source: github("LeonardoVelez23/SaborHub_backend", { branch: "develop", checkSuites: false, upstreamUrl: "https://github.com/LeonardoVelez23/logrod_backend" }),
+    source: github("LeonardoVelez23/SaborHub_backend", { branch: "main", checkSuites: false, upstreamUrl: "https://github.com/LeonardoVelez23/logrod_backend" }),
     build: { buildEnvironment: "V3", builder: "RAILPACK" },
     start: "npm start",
     healthcheck: "/api/v1/health",

@@ -13,6 +13,7 @@ const manejar = (accion, { status = 200, message } = {}) => async (req, res, nex
 
 export const getRestaurantes = manejar((req) => restauranteService.listar(req.user));
 export const getRestaurante = manejar((req) => restauranteService.obtener(req.params.id, req.user));
+export const getEstadoPropio = manejar((req) => restauranteService.estadoPropio(req.user));
 export const createRestaurante = manejar((req) => restauranteService.crear(req.user, req.body ?? {}), {
   status: 201,
   message: 'Restaurante creado correctamente'

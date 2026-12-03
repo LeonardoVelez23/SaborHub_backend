@@ -1,6 +1,6 @@
 import { ErrorNegocio } from '../errors/ErrorNegocio.js';
 import { RegistroDuplicado } from '../errors/RegistroDuplicado.js';
-import { nivelDeCargo as nivelPorDefecto } from '../utils/roles.js';
+import { CARGO_SUPERADMIN, nivelDeCargo as nivelPorDefecto } from '../utils/roles.js';
 import { politicas as politicasBase } from './politicas.js';
 import { SIN_FILTRO, alcanceDe, sucursalParaEscribir } from './alcance.js';
 import { cambioDeContrasenia, comprobarDuenio, opcional, sinContrasenia, validarPolitica } from './cuentas.js';
@@ -34,6 +34,33 @@ const comprobarNivel = (usuario, cargo, nivelDeCargo) => {
   if (ORDEN_NIVEL[nivelDeCargo(cargo)] > ORDEN_NIVEL[propio]) {
     throw new ErrorNegocio('No puedes asignar un cargo con más alcance que el tuyo', 403);
   }
+};
+
+/**
+ * Cargos que la API no asigna, quita ni elimina, ni siquiera quien los
+ * tiene (modelo SaaS: un solo superadmin, el de la dueña de la plataforma;
+ * se asigna con `npm run superadmin`). Un cargo reservado nuevo es una entrada.
+ */
+export const CARGOS_RESERVADOS = Object.freeze({
+  [CARGO_SUPERADMIN]: Object.freeze({
+    asignar: 'El cargo superadmin solo se asigna desde el servidor',
+    quitar: 'El cargo superadmin no se puede quitar desde la API: se cambia desde el servidor',
+    eliminar: 'El superadmin no se puede eliminar desde la API'
+  })
+});
+
+const reservado = (cargo) => CARGOS_RESERVADOS[cargo?.trim().toLowerCase()];
+
+const prohibir = (mensaje) => {
+  throw new ErrorNegocio(mensaje, 403);
+};
+
+/** Pasar a un cargo reservado o dejarlo (cambio de cargo). */
+const comprobarCargoReservado = (cargoActual, cargoNuevo) => {
+  const destino = reservado(cargoNuevo);
+  const origen = reservado(cargoActual);
+  if (destino && !origen) prohibir(destino.asignar);
+  if (origen && !destino) prohibir(origen.quitar);
 };
 
 /** Nivel del cargo → dónde queda el empleado. Un nivel nuevo es una entrada. */
@@ -102,6 +129,7 @@ export const crearEmpleadoService = ({
         );
       }
       validarPolitica(contrasenia);
+      comprobarCargoReservado(null, cargo);
       comprobarNivel(usuario, cargo, nivelDeCargo);
       const lugar = await ubicacion(usuario, cargo, datos);
 
@@ -137,7 +165,10 @@ export const crearEmpleadoService = ({
           throw new ErrorNegocio('Solo el administrador puede cambiar el cargo o el turno de trabajo', 403);
         }
       }
-      if (cambiaCargo) comprobarNivel(usuario, nuevoCargo, nivelDeCargo);
+      if (cambiaCargo) {
+        comprobarCargoReservado(empleado.cargo, nuevoCargo);
+        comprobarNivel(usuario, nuevoCargo, nivelDeCargo);
+      }
 
       // Cambiar de sucursal (RN-24): solo con alcance mayor que una sucursal.
       const mueve = datos.sucursal_id !== undefined && alcanceDe(usuario).nivel !== 'sucursal';
@@ -174,6 +205,8 @@ export const crearEmpleadoService = ({
     eliminar: async (id, usuario) => {
       const empleado = await empleados.buscar(id, alcanceDe(usuario));
       if (!empleado) throw noEncontrado();
+      const protegido = reservado(empleado.cargo);
+      if (protegido) prohibir(protegido.eliminar);
       await empleados.eliminar(empleado);
     }
   };

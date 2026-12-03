@@ -142,3 +142,81 @@ describe('Restaurantes y sucursales', () => {
     expect((await api().get(`/api/v1/sucursales/${A.id}`)).body.data.abierta).toBe(false);
   });
 });
+
+/** Motivo de suspensión de un restaurante (superadmin) y aviso para su personal. */
+describe('Suspensión de restaurantes con motivo', () => {
+  let A, C, superadmin, adminX, cajeroA, clienteTok;
+  const put = (token, id, datos) => api().put(`/api/v1/restaurantes/${id}`).set(auth(token)).send(datos);
+  const estado = (token) => api().get('/api/v1/restaurantes/mio/estado').set(auth(token));
+
+  beforeEach(async () => {
+    await limpiarBase();
+    A = await crearSucursal();
+    C = await crearSucursal({ nueva: true });
+    superadmin = await login(await crearEmpleado('superadmin', { restaurante_id: null, sucursal_id: null }));
+    adminX = await login(await crearEmpleado('admin_restaurante', { restaurante_id: A.restaurante_id, sucursal_id: null }));
+    cajeroA = await login(await crearEmpleado('cajero', { restaurante_id: A.restaurante_id, sucursal_id: A.id }));
+    clienteTok = await login(await crearCliente());
+  });
+
+  it('suspende con motivo, lo corrige y al reactivar lo limpia', async () => {
+    const r = await put(superadmin, A.restaurante_id, { estado: 'suspendido', motivo_suspension: '  Pago de diciembre pendiente ' });
+    expect(r.status).toBe(200);
+    expect(r.body.data).toMatchObject({ estado: 'suspendido', motivo_suspension: 'Pago de diciembre pendiente' });
+    const desde = r.body.data.suspendido_en;
+    expect(desde).toBeTruthy();
+
+    // Corregir el mensaje con el restaurante ya suspendido conserva la fecha.
+    const c = await put(superadmin, A.restaurante_id, { motivo_suspension: 'Pago pendiente' });
+    expect(c.body.data).toMatchObject({ motivo_suspension: 'Pago pendiente', suspendido_en: desde });
+
+    const detalle = await api().get(`/api/v1/restaurantes/${A.restaurante_id}`).set(auth(adminX));
+    expect(detalle.body.data).toMatchObject({ motivo_suspension: 'Pago pendiente' });
+    const lista = await api().get('/api/v1/restaurantes').set(auth(superadmin));
+    expect(lista.body.data.find((x) => x.id === A.restaurante_id)).toHaveProperty('suspendido_en');
+
+    const ok = await put(superadmin, A.restaurante_id, { estado: 'activo' });
+    expect(ok.body.data).toMatchObject({ estado: 'activo', motivo_suspension: null, suspendido_en: null });
+  });
+
+  it('el motivo es opcional al suspender', async () => {
+    const r = await put(superadmin, C.restaurante_id, { estado: 'suspendido' });
+    expect(r.body.data).toMatchObject({ estado: 'suspendido', motivo_suspension: null });
+    expect(r.body.data.suspendido_en).toBeTruthy();
+  });
+
+  it('admin_restaurante no suspende ni escribe el motivo (403); validaciones 400', async () => {
+    expect((await put(adminX, A.restaurante_id, { estado: 'suspendido', motivo_suspension: 'x' })).status).toBe(403);
+    expect((await put(adminX, A.restaurante_id, { motivo_suspension: 'x' })).status).toBe(403);
+    expect((await put(superadmin, A.restaurante_id, { estado: 'suspendido', motivo_suspension: '   ' })).status).toBe(400);
+    expect((await put(superadmin, A.restaurante_id, { estado: 'suspendido', motivo_suspension: 'a'.repeat(501) })).status).toBe(400);
+    expect((await put(superadmin, A.restaurante_id, { estado: 'suspendido', motivo_suspension: 5 })).status).toBe(400);
+    expect((await put(superadmin, A.restaurante_id, { motivo_suspension: 'sin suspender' })).status).toBe(400);
+    expect((await put(superadmin, A.restaurante_id, { estado: 'activo', motivo_suspension: 'x' })).status).toBe(400);
+    expect((await put(superadmin, A.restaurante_id, { estado: 'suspendido', motivo_suspension: 'a'.repeat(500) })).status).toBe(200);
+  });
+
+  it('GET mio/estado: cada cargo ve su restaurante; cliente 403; superadmin 404', async () => {
+    await put(superadmin, A.restaurante_id, { estado: 'suspendido', motivo_suspension: 'Falta de pago' });
+    for (const token of [cajeroA, adminX]) {
+      const r = await estado(token);
+      expect(r.status).toBe(200);
+      expect(r.body.data).toMatchObject({ id: A.restaurante_id, estado: 'suspendido', motivo_suspension: 'Falta de pago' });
+      expect(r.body.data.suspendido_en).toBeTruthy();
+    }
+    const otro = await login(await crearEmpleado('cajero', { restaurante_id: C.restaurante_id, sucursal_id: C.id }));
+    expect((await estado(otro)).body.data).toMatchObject({ id: C.restaurante_id, estado: 'activo', motivo_suspension: null });
+    expect((await estado(clienteTok)).status).toBe(403);
+    const sup = await estado(superadmin);
+    expect(sup.status).toBe(404);
+    expect(sup.body.message).toBe('Sin restaurante asignado');
+    expect((await api().get('/api/v1/restaurantes/mio/estado')).status).toBe(401);
+  });
+
+  it('GET /sucursales no expone el motivo ni la fecha', async () => {
+    await put(superadmin, C.restaurante_id, { estado: 'suspendido', motivo_suspension: 'Falta de pago' });
+    const r = await api().get('/api/v1/sucursales');
+    expect(r.status).toBe(200);
+    expect(JSON.stringify(r.body)).not.toMatch(/motivo_suspension|suspendido_en|Falta de pago/);
+  });
+});

@@ -1,0 +1,51 @@
+name: CI
+
+# Pruebas en cada push a develop y en cada PR a develop o main. El check
+# "CI / pruebas" es obligatorio para fusionar en main (protección de rama).
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: pruebas
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: logrod
+          POSTGRES_PASSWORD: logrod
+          POSTGRES_DB: logrod_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U logrod -d logrod_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Ejecutar tests
+        run: npm test
+        env:
+          TEST_DATABASE_URL: postgres://logrod:logrod@localhost:5432/logrod_test
