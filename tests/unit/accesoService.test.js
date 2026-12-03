@@ -35,7 +35,7 @@ describe('Inicio de sesión y recuperación (RF-02, RF-05)', () => {
   const armar = (correo = { enviarCodigo: vi.fn() }) =>
     crearAuthService({
       cuentas: {
-        paraIngresar: async (t) => (t === 'ana@x.com' ? { cuenta: ana, esCliente: true } : null),
+        paraIngresar: async (t) => (t === 'ana@x.com' ? [{ cuenta: ana, esCliente: true }] : []),
         porCorreo: async (c) => (c === 'ana@x.com' ? ana : null)
       },
       otps: { emitir: async () => '123456' },

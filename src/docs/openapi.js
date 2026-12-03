@@ -568,15 +568,16 @@ export const openapi = {
         tags: ['Autenticación'],
         summary: 'Entrar con Google o Apple (RF-49, RN-32)',
         description: [
-          'Solo clientes. La app entra en Firebase Authentication con el proveedor y envía el token de ID, que se verifica con firebase-admin',
+          'La app entra en Firebase Authentication con el proveedor y envía el token de ID, que se verifica con firebase-admin',
           '(firma, proyecto, vencimiento y no revocado). La cuenta se identifica por (proveedor, uid), nunca solo por el correo.',
           'Si la identidad no está vinculada: 409 `vincular_cuenta` con `data {correo}` cuando el correo verificado ya es de un cliente',
           '(→ POST /auth/social/vincular), o 409 `completar_registro` con `data {nombres, apellidos, correo}` sacados del token (→ POST /auth/social/registro).',
+          'Personal: si el correo verificado por el proveedor es exactamente el de un empleado, responde la sesión de personal (JWT de personal, user con `rol`, `cargo`, `restaurante_id`, `sucursal_id`), la misma forma que POST /auth/login; tiene prioridad sobre un cliente con el mismo correo y no crea ni vincula nada en Empleados.',
           'Sin Firebase configurado: 503 `social_no_disponible`. Límite: el de /auth/login (10 / 15 min).'
         ].join(' '),
         ...cuerpo({ type: 'object', required: ['id_token'], properties: { id_token: { type: 'string' } } }),
         responses: {
-          200: { description: 'Sesión iniciada (JWT de cliente)', content: json(ref('Sesion')) },
+          200: { description: 'Sesión iniciada (JWT de cliente, o de personal si el correo es de un empleado)', content: json(ref('Sesion')) },
           ...error('400', 'Falta id_token, o el proveedor no es Google ni Apple (`proveedor_no_soportado`)'),
           ...error('401', 'Token inválido, vencido, revocado o de otro proyecto (`token_social_invalido`)'),
           ...error('409', '`vincular_cuenta` o `completar_registro` (ver la descripción)'),
@@ -592,7 +593,8 @@ export const openapi = {
         description: [
           'Vuelve a verificar el token. El correo es el del proveedor (verificado; con Apple puede ser la dirección de reenvío).',
           'Mismas reglas que POST /clientes: identificación y correo únicos, acepta_terminos y la version_legal vigente.',
-          'La cuenta queda sin contraseña propia (`clave_propia: false`): puede fijar una con la recuperación por código (RF-05).'
+          'La cuenta queda sin contraseña propia (`clave_propia: false`): puede fijar una con la recuperación por código (RF-05).',
+          'Si el correo es de un empleado: 409 `correo_de_personal` (el personal entra con POST /auth/social, no se crea un cliente).'
         ].join(' '),
         ...cuerpo({
           type: 'object',
@@ -611,7 +613,7 @@ export const openapi = {
           201: { description: 'Cuenta creada y sesión iniciada', content: json(ref('Sesion')) },
           ...error('400', 'Datos inválidos, términos sin aceptar o desactualizados, correo no verificado, o identificación/correo ya registrados'),
           ...error('401', 'Token inválido (`token_social_invalido`)'),
-          ...error('409', '`identidad_registrada` (ya tiene cuenta: usar POST /auth/social) o `vincular_cuenta`'),
+          ...error('409', '`identidad_registrada` (ya tiene cuenta: usar POST /auth/social), `vincular_cuenta` o `correo_de_personal`'),
           ...E429,
           ...error('503', '`social_no_disponible`')
         }

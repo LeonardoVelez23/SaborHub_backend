@@ -297,3 +297,82 @@ describe('Datos personales (RN-34)', () => {
     expect(await IdentidadExterna.count()).toBe(0);
   });
 });
+
+describe('Personal con Google (mismo correo que un empleado)', () => {
+  const claims = (jwtToken) => JSON.parse(Buffer.from(jwtToken.split('.')[1], 'base64url').toString());
+
+  it('un empleado entra con Google y recibe la sesión de personal con su cargo y alcance', async () => {
+    const dueña = await crearEmpleado('superadmin', { correo_electronico: 'ana@gmail.com' });
+    const res = await entrar(token('ana'));
+    expect(res.status).toBe(200);
+    expect(res.body.user).toMatchObject({
+      id: dueña.id,
+      rol: 'admin',
+      cargo: 'superadmin',
+      restaurante_id: dueña.restaurante_id,
+      sucursal_id: dueña.sucursal_id
+    });
+    expect(res.body.user.contrasenia).toBeUndefined();
+    const { exp, iat, rol } = claims(res.body.token);
+    expect(rol).toBe('admin');
+    expect(exp - iat).toBeGreaterThan(60 * 60); // sesión de personal (horas), no de 20 minutos
+    expect((await api().get('/api/v1/pedidos').set(auth(res.body.token))).status).toBe(200);
+    expect(await Cliente.count({ where: { correo_electronico: 'ana@gmail.com' } })).toBe(0);
+  });
+
+  it('con empleado y cliente del mismo correo, Google entra como empleado', async () => {
+    await crearCliente({ correo_electronico: 'ana@gmail.com' });
+    const cajero = await crearEmpleado('cajero', { correo_electronico: 'ana@gmail.com' });
+    const res = await entrar(token('ana'));
+    expect(res.status).toBe(200);
+    expect(res.body.user).toMatchObject({ id: cajero.id, cargo: 'cajero' });
+    expect(res.body.user.rol).not.toBe('cliente');
+  });
+
+  it('un correo sin verificar por Google no abre una cuenta de personal', async () => {
+    await crearEmpleado('cajero', { correo_electronico: 'ana@gmail.com' });
+    const res = await entrar(token('ana', { verificado: false }));
+    expect(res.status).toBe(409);
+    expect(res.body.token).toBeUndefined();
+  });
+
+  it('completar el registro con el correo de un empleado da 409 correo_de_personal', async () => {
+    await crearEmpleado('cajero', { correo_electronico: 'ana@gmail.com' });
+    const res = await registrar(token('ana'));
+    expect(res.status).toBe(409);
+    expect(res.body.codigo).toBe('correo_de_personal');
+    expect(await Cliente.count({ where: { correo_electronico: 'ana@gmail.com' } })).toBe(0);
+  });
+
+  it('la contraseña del empleado entra como empleado aunque un cliente sin contraseña propia tenga su correo', async () => {
+    await registrar(token('ana')); // cliente de Google, sin contraseña propia
+    const cajero = await crearEmpleado('cajero', { correo_electronico: 'ana@gmail.com' });
+    const res = await api().post('/api/v1/auth/login').send({ email: 'ana@gmail.com', password: PASSWORD });
+    expect(res.status).toBe(200);
+    expect(res.body.user).toMatchObject({ id: cajero.id, cargo: 'cajero' });
+    const mala = await api().post('/api/v1/auth/login').send({ email: 'ana@gmail.com', password: 'Otra#Clave1' });
+    expect(mala.status).toBe(401);
+    expect(mala.body.message).toBe('Credenciales inválidas');
+  });
+
+  it('la contraseña del cliente sigue entrando como cliente', async () => {
+    const cliente = await crearCliente({ correo_electronico: 'ana@gmail.com' });
+    const res = await api().post('/api/v1/auth/login').send({ email: 'ana@gmail.com', password: PASSWORD });
+    expect(res.status).toBe(200);
+    expect(res.body.user).toMatchObject({ id: cliente.id, rol: 'cliente' });
+  });
+
+  it('el código de recuperación va al empleado si el cliente no tiene contraseña propia, y al cliente si la tiene', async () => {
+    await registrar(token('ana'));
+    const cajero = await crearEmpleado('cajero', { correo_electronico: 'ana@gmail.com' });
+    await api().post('/api/v1/auth/forgot-password').send({ email: 'ana@gmail.com' });
+    expect((await cajero.reload()).reset_password_token).toBeTruthy();
+    expect((await Cliente.findOne({ where: { correo_electronico: 'ana@gmail.com' } })).reset_password_token).toBeNull();
+
+    await Cliente.update({ clave_propia: true }, { where: { correo_electronico: 'ana@gmail.com' } });
+    await cajero.update({ reset_password_token: null });
+    await api().post('/api/v1/auth/forgot-password').send({ email: 'ana@gmail.com' });
+    expect((await cajero.reload()).reset_password_token).toBeNull();
+    expect((await Cliente.findOne({ where: { correo_electronico: 'ana@gmail.com' } })).reset_password_token).toBeTruthy();
+  });
+});

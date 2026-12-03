@@ -116,10 +116,12 @@ const avisos = crearAvisoCatalogoService({
 export const socialService = crearSocialService({
   identidades: repositorios.identidades,
   clientes: repositorios.clientes,
+  empleados: repositorios.empleados,
   verificador: crearVerificadorIdentidad({ firebase }),
   contrasenias,
   transacciones,
   emitirToken,
+  rolDeCargo,
   versionLegal: VERSION_LEGAL
 });
 
