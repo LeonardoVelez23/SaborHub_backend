@@ -26,6 +26,16 @@ describe('Términos y política de datos (LOPDP)', () => {
       expect(res.body.data.documentos.map((d) => d.tipo)).toEqual(['terminos', 'privacidad']);
     });
 
+    it('la política de privacidad explica la ubicación, OpenStreetMap y «Cómo llegar»', async () => {
+      const res = await api().get('/api/v1/legal/privacidad');
+      const texto = res.body.data.secciones.flatMap((s) => s.parrafos).join('\n');
+
+      expect(texto).toContain('Ubicación del teléfono');
+      expect(texto).toContain('no se envía a nuestros servidores');
+      expect(texto).toContain('OpenStreetMap');
+      expect(texto).toContain('Cómo llegar');
+    });
+
     it.each(['terminos', 'privacidad'])('GET /legal/%s devuelve el documento con secciones', async (tipo) => {
       const res = await api().get(`/api/v1/legal/${tipo}`);
 

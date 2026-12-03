@@ -168,6 +168,10 @@ export const openapi = {
           estado: { enum: ['activo', 'suspendido'] },
           motivo_suspension: { type: ['string', 'null'], maxLength: 500, description: 'Mensaje del superadmin al suspender (p. ej. falta de pago). Solo en la gestión; nunca en GET /sucursales.' },
           suspendido_en: { type: ['string', 'null'], format: 'date-time' },
+          membresia_vence_en: { type: ['string', 'null'], format: 'date', description: 'Vencimiento de la membresía (AAAA-MM-DD, hora de Ecuador). Solo en la gestión; nunca en GET /sucursales.' },
+          membresia_estado: { enum: ['sin_fecha', 'al_dia', 'por_vencer', 'vencida'], description: 'vencida: antes de hoy; por_vencer: de hoy a 7 días; al_dia: más de 7 días; sin_fecha: sin vencimiento.' },
+          membresia_dias_restantes: { type: ['integer', 'null'], description: 'Días hasta el vencimiento; negativo si ya venció.' },
+          sucursales_total: { type: 'integer' },
           createdAt: { type: 'string', format: 'date-time' },
           updatedAt: { type: 'string', format: 'date-time' }
         }
@@ -685,7 +689,8 @@ export const openapi = {
       get: {
         tags: ['Restaurantes'],
         summary: 'Restaurantes (RF-35)',
-        description: 'superadmin: todos; el resto del personal admin, solo el suyo.',
+        description: 'superadmin: todos; el resto del personal admin, solo el suyo. Filtro opcional por estado de la membresía.',
+        parameters: [{ name: 'membresia', in: 'query', required: false, schema: { enum: ['sin_fecha', 'al_dia', 'por_vencer', 'vencida'] } }],
         ...protegido(GRUPO.ADMIN),
         responses: { ...ok('Lista', lista(ref('Restaurante'))), ...E401, ...E403 }
       },
@@ -718,7 +723,10 @@ export const openapi = {
               nombre: { type: 'string' },
               estado: { enum: ['activo', 'suspendido'] },
               motivo_suspension: { type: ['string', 'null'] },
-              suspendido_en: { type: ['string', 'null'], format: 'date-time' }
+              suspendido_en: { type: ['string', 'null'], format: 'date-time' },
+              membresia_vence_en: { type: ['string', 'null'], format: 'date' },
+              membresia_estado: { enum: ['sin_fecha', 'al_dia', 'por_vencer', 'vencida'] },
+              membresia_dias_restantes: { type: ['integer', 'null'] }
             }
           }),
           ...E401, ...E403, ...E404
@@ -747,10 +755,22 @@ export const openapi = {
             telefono: { type: ['string', 'null'] },
             correo_electronico: { type: ['string', 'null'] },
             estado: { enum: ['activo', 'suspendido'] },
-            motivo_suspension: { type: 'string', minLength: 1, maxLength: 500, description: 'Solo superadmin y solo con estado suspendido (o ya suspendido). Reactivar lo borra junto con suspendido_en.' }
+            motivo_suspension: { type: 'string', minLength: 1, maxLength: 500, description: 'Solo superadmin y solo con estado suspendido (o ya suspendido). Reactivar lo borra junto con suspendido_en.' },
+            membresia_vence_en: { type: ['string', 'null'], format: 'date', description: 'AAAA-MM-DD válida o null. Solo superadmin (otro: 403).' }
           }
         }),
         responses: { ...ok('Actualizado', ref('Restaurante')), ...E400, ...E401, ...E403, ...E404 }
+      }
+    },
+    '/restaurantes/{id}/membresia/renovar': {
+      parameters: [idParam()],
+      post: {
+        tags: ['Restaurantes'],
+        summary: 'Renovar la membresía (solo superadmin)',
+        description: 'Suma `meses` de calendario (el día 31 pasa al último día del mes) al vencimiento si sigue vigente, o a hoy si venció o no tiene fecha. No reactiva un restaurante suspendido (eso es PUT estado).',
+        ...protegido(GRUPO.ADMIN),
+        ...cuerpo({ type: 'object', properties: { meses: { type: 'integer', minimum: 1, maximum: 12, default: 1 } } }),
+        responses: { ...ok('Restaurante renovado', ref('Restaurante')), ...E400, ...E401, ...E403, ...E404 }
       }
     },
     '/sucursales': {

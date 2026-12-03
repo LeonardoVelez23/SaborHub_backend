@@ -32,7 +32,7 @@
  * titular de la plataforma, y un abogado debe revisar el texto antes de
  * publicar la app en las tiendas.
  */
-export const VERSION_LEGAL = '2026-12-01.2';
+export const VERSION_LEGAL = '2026-12-03';
 
 export const RESPONSABLE = {
   nombre: 'SaborHub, plataforma de pedidos a restaurantes',
@@ -197,6 +197,7 @@ const privacidad = {
         'Datos técnicos: la dirección IP, la fecha y la hora de las solicitudes que la aplicación hace al servidor, que quedan en sus registros de funcionamiento.',
         'Notificaciones: si permites las notificaciones en tu teléfono, un código que identifica al teléfono para enviarle avisos (token de notificaciones), el tipo de sistema (Android o iOS) y la fecha de su último registro.',
         'Reportes de fallos: si la aplicación se cierra o falla, un reporte técnico con el modelo y el sistema del teléfono, la versión de la aplicación, la pantalla en la que ocurrió, la sucursal elegida, el registro del error y un identificador aleatorio de la instalación. No incluye tu nombre, tu correo, tu identificación ni el contenido de tus pedidos.',
+        'Ubicación del teléfono: si lo permites, la aplicación usa la ubicación de tu teléfono (aproximada o precisa, según lo que concedas) solo dentro del teléfono, para calcular la sucursal más cercana, las distancias y el tiempo estimado de llegada, y para centrar el mapa de locales. Esa ubicación no se envía a nuestros servidores, no se guarda y no se comparte con nadie.',
         'En tu teléfono, protegidos por el sistema operativo, se guardan el código de tu sesión, la hora de tu último uso y, si la activas, la credencial del ingreso con huella o rostro.'
       ]
     },
@@ -217,6 +218,7 @@ const privacidad = {
         'Avisarte por notificación cuando cambia el estado de tu pedido o de tu pago. Base legal: tu consentimiento, que das al permitir las notificaciones en tu teléfono y que puedes retirar cuando quieras desde Perfil o desde los ajustes del teléfono (arts. 7 num. 1 y 8).',
         'Detectar y corregir fallos de la aplicación con los reportes de fallos. Base legal: nuestro interés legítimo en que la aplicación funcione bien (art. 7 num. 8). Puedes desactivar el envío en Perfil → Privacidad y datos.',
         'Permitirte entrar con tu cuenta de Google. Base legal: tu consentimiento, que das al elegir esa opción y que puedes retirar desvinculando Google en Perfil (arts. 7 num. 1 y 8).',
+        'Calcular, dentro de tu teléfono, la sucursal más cercana, las distancias y el tiempo estimado, y centrar el mapa de locales con tu ubicación. Base legal: tu consentimiento, que das al conceder el permiso de ubicación en el sistema y que puedes retirar cuando quieras desde los ajustes de tu teléfono (arts. 7 num. 1 y 8). Es opcional: sin el permiso la aplicación funciona igual y eliges la sucursal a mano.',
         'Mostrar tu foto de perfil y permitirte ingresar con huella o rostro. Base legal: tu consentimiento, que das al activar cada opción y que puedes retirar cuando quieras desde Perfil, sin dar explicaciones (arts. 7 num. 1 y 8). Retirarlo no afecta el uso de tu cuenta.',
         'Elaborar estadísticas de ventas de cada restaurante (por ejemplo, productos más vendidos o ingresos por día), siempre agregadas y sin identificar a nadie. Base legal: interés legítimo (art. 7 num. 8).',
         'Atender requerimientos de autoridades competentes. Base legal: una obligación legal o una orden judicial (art. 7 núms. 2 y 3).',
@@ -238,6 +240,8 @@ const privacidad = {
         'Encargados del tratamiento: empresas que nos prestan servicios y tratan los datos solo por nuestra cuenta y según nuestras instrucciones, sin usarlos para fines propios (LOPDP, art. 34): Railway (servidor de la aplicación), Supabase (base de datos, alojada en Estados Unidos), Brevo (envío de los correos con códigos, Unión Europea) y Google, mediante Firebase (envío de las notificaciones con Firebase Cloud Messaging, reportes de fallos con Crashlytics y configuración de la aplicación con Remote Config, Estados Unidos).',
         'Payphone procesa los pagos con tarjeta: recibe directamente en su página los datos de la tarjeta que escribes y, de nosotros, solo el monto y una referencia del pedido. Trata esos datos conforme a su propia política de privacidad.',
         'La aplicación descarga la tipografía de la interfaz desde los servidores de Google, que pueden registrar la dirección IP del teléfono.',
+        'El mapa de locales usa teselas de OpenStreetMap: tu teléfono las descarga de los servidores de OpenStreetMap, que pueden registrar la dirección IP del teléfono, como ocurre al navegar por internet. No les enviamos tu ubicación como dato propio. Su tratamiento se rige por la política de privacidad de OpenStreetMap.',
+        'La opción «Cómo llegar» abre la aplicación de mapas de tu teléfono (por ejemplo, Google Maps o Apple Mapas) con las coordenadas de la sucursal, no con las tuyas. Desde ese momento los datos los trata esa aplicación, conforme a su propia política.',
         'Si entras con Google, Google actúa como proveedor de identidad: confirma quién eres y nos entrega los datos indicados en la sección 3, conforme a su propia política de privacidad. Firebase Authentication (Google) verifica ese ingreso por nuestra cuenta.',
         'Solo entregamos datos a autoridades cuando una ley o una orden judicial o administrativa competente lo exige. No cedemos ni vendemos tus datos a nadie más.'
       ]
@@ -258,6 +262,7 @@ const privacidad = {
         'Códigos para recuperar la contraseña: hasta que se usan o vencen (15 minutos).',
         'Credencial del ingreso con huella o rostro: hasta que lo desactivas, cambias tu contraseña o eliminas tu cuenta, o tras 30 días sin usarse.',
         'Vínculo con Google: hasta que lo desvinculas o eliminas tu cuenta.',
+        'Ubicación del teléfono: no la conservamos; se usa en el momento y no sale del teléfono.',
         'Token de notificaciones: hasta que cierras sesión, desactivas las notificaciones, eliminas tu cuenta o Firebase indica que ya no es válido.',
         'Reportes de fallos: el tiempo que los conserva Firebase Crashlytics (90 días).',
         'Registros técnicos del servidor: el tiempo que los mantiene el proveedor del servidor para su funcionamiento y seguridad.'
@@ -267,7 +272,7 @@ const privacidad = {
       titulo: '10. Tus derechos y cómo ejercerlos',
       parrafos: [
         'Tienes derecho a acceder a tus datos (LOPDP, art. 13), rectificarlos y actualizarlos (art. 14), pedir que se eliminen (art. 15), oponerte a su tratamiento (art. 16), recibirlos en un formato estructurado o pedir que se transmitan a otro responsable (portabilidad, art. 17), pedir la suspensión del tratamiento (art. 19), no ser objeto de decisiones basadas únicamente en tratamientos automatizados (art. 20) y revocar tu consentimiento en cualquier momento (art. 8). Ejercerlos es gratis y no necesitas justificarlo.',
-        'Desde la aplicación: en Perfil puedes corregir tus datos, cambiar o quitar tu foto, restablecer el ingreso con huella o rostro y activar o desactivar las notificaciones; en Perfil → Privacidad y datos puedes ver y descargar tus datos (acceso y portabilidad), desactivar el envío de reportes de fallos y eliminar tu cuenta.',
+        'Desde la aplicación: en Perfil puedes corregir tus datos, cambiar o quitar tu foto, restablecer el ingreso con huella o rostro y activar o desactivar las notificaciones; en los ajustes de tu teléfono puedes retirar el permiso de ubicación cuando quieras; en Perfil → Privacidad y datos puedes ver y descargar tus datos (acceso y portabilidad), desactivar el envío de reportes de fallos y eliminar tu cuenta.',
         `Por correo: escribe a ${RESPONSABLE.correo} desde el correo de tu cuenta e indica qué derecho quieres ejercer. Si escribes desde otro correo, te pediremos verificar tu identidad. Responderemos en un máximo de 15 días (LOPDP, arts. 13 a 16).`,
         'Los adolescentes desde los 15 años pueden ejercer estos derechos directamente; los menores de 15 años, por medio de su representante legal (art. 24).',
         'Si crees que no atendimos tu solicitud o que vulneramos tus derechos, puedes presentar un reclamo ante la Superintendencia de Protección de Datos Personales.'

@@ -72,6 +72,7 @@
   "restauranteRoutes.js GET /mio/estado": "admin,cajero,cocinero,empleado,mesero",
   "restauranteRoutes.js GET /:id": "admin",
   "restauranteRoutes.js POST /": "admin",
+  "restauranteRoutes.js POST /:id/membresia/renovar": "admin",
   "restauranteRoutes.js PUT /:id": "admin",
   "sucursalRoutes.js GET /": "-",
   "sucursalRoutes.js GET /gestion": "admin",

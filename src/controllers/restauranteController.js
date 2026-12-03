@@ -11,7 +11,7 @@ const manejar = (accion, { status = 200, message } = {}) => async (req, res, nex
   }
 };
 
-export const getRestaurantes = manejar((req) => restauranteService.listar(req.user));
+export const getRestaurantes = manejar((req) => restauranteService.listar(req.user, req.query.membresia));
 export const getRestaurante = manejar((req) => restauranteService.obtener(req.params.id, req.user));
 export const getEstadoPropio = manejar((req) => restauranteService.estadoPropio(req.user));
 export const createRestaurante = manejar((req) => restauranteService.crear(req.user, req.body ?? {}), {
@@ -21,6 +21,11 @@ export const createRestaurante = manejar((req) => restauranteService.crear(req.u
 export const updateRestaurante = manejar(
   (req) => restauranteService.actualizar(req.params.id, req.user, req.body ?? {}),
   { message: 'Restaurante actualizado correctamente' }
+);
+
+export const renovarMembresia = manejar(
+  (req) => restauranteService.renovarMembresia(req.params.id, req.user, req.body ?? {}),
+  { message: 'Membresía renovada correctamente' }
 );
 
 export const getSucursalesPublicas = manejar(() => sucursalService.listarPublicas());
