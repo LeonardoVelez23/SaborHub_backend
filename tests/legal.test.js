@@ -105,3 +105,23 @@ describe('Términos y política de datos (LOPDP)', () => {
     });
   });
 });
+
+describe('Registro con correo de un empleado', () => {
+  beforeEach(limpiarBase);
+
+  it('responde 409 correo_de_personal si el correo es de un empleado', async () => {
+    const empleado = await crearEmpleado('mesero');
+    const res = await api()
+      .post('/api/v1/clientes')
+      .send(registro({ correo_electronico: empleado.correo_electronico.toUpperCase() }));
+    expect(res.status).toBe(409);
+    expect(res.body.codigo).toBe('correo_de_personal');
+    expect(await Cliente.count()).toBe(0);
+  });
+
+  it('un registro con otro correo sigue creando el cliente (201)', async () => {
+    await crearEmpleado('mesero');
+    const res = await api().post('/api/v1/clientes').send(registro());
+    expect(res.status).toBe(201);
+  });
+});

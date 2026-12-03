@@ -1,6 +1,6 @@
 import { ErrorNegocio } from '../errors/ErrorNegocio.js';
 import { RegistroDuplicado } from '../errors/RegistroDuplicado.js';
-import { opcional } from './cuentas.js';
+import { correoDePersonal, opcional } from './cuentas.js';
 import { crearEmisorSesion } from './emisorSesion.js';
 
 /**
@@ -36,11 +36,6 @@ const tokenInvalido = () =>
 const reautenticacion = () =>
   new ErrorNegocio('Vuelve a entrar con Google o Apple para confirmar.', 401, {
     codigo: 'reautenticacion_requerida'
-  });
-
-const correoDePersonal = () =>
-  new ErrorNegocio('Este correo pertenece a una cuenta del personal. Entra con ella desde Google.', 409, {
-    codigo: 'correo_de_personal'
   });
 
 const vincularCuenta = (correo) =>

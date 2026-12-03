@@ -1055,7 +1055,8 @@ export const openapi = {
         }),
         responses: {
           ...ok('Creado', ref('Cliente'), '201'),
-          ...error('400', 'Datos inválidos, duplicado ("Ya existe un cliente con esa identificación o correo electrónico"), sin aceptar o con versión legal antigua ("...se actualizaron...")')
+          ...error('400', 'Datos inválidos, duplicado ("Ya existe un cliente con esa identificación o correo electrónico"), sin aceptar o con versión legal antigua ("...se actualizaron...")'),
+          ...error('409', '`correo_de_personal`: el correo pertenece a un empleado')
         }
       }
     },
@@ -1135,7 +1136,7 @@ export const openapi = {
             otp: { type: 'string' }
           }
         }),
-        responses: { ...ok('Actualizado', ref('Cliente')), ...E400, ...E401, ...E403, ...E404 }
+        responses: { ...ok('Actualizado', ref('Cliente')), ...E400, ...E401, ...E403, ...E404, ...error('409', '`correo_de_personal`: el nuevo correo pertenece a un empleado') }
       },
       delete: {
         tags: ['Usuarios'],
@@ -1191,7 +1192,7 @@ export const openapi = {
         tags: ['Usuarios'],
         summary: 'Editar empleado',
         description:
-          'No admin: solo su perfil y sin cambiar cargo ni turno (403). Cambiar la contraseña exige `otp`, salvo el admin cambiando la de otro. Nadie cambia el cargo a `superadmin` ni se lo quita al superadmin por la API (403).',
+          'No admin: solo su perfil y sin cambiar cargo ni turno (403). Nadie cambia su propio correo ni su identificación (403: lo pide a un administrador; reenviar el mismo valor se ignora). Cambiar la contraseña exige `otp`, salvo el admin cambiando la de otro. Nadie cambia el cargo a `superadmin` ni se lo quita al superadmin por la API (403).',
         ...protegido(GRUPO.PERSONAL),
         ...cuerpo({ allOf: [ref('Empleado'), { type: 'object', properties: { contrasenia: ref('Contrasenia'), otp: { type: 'string' } } }] }),
         responses: { ...ok('Actualizado', ref('Empleado')), ...E400, ...E401, ...E403, ...E404 }

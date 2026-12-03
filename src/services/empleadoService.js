@@ -165,6 +165,18 @@ export const crearEmpleadoService = ({
           throw new ErrorNegocio('Solo el administrador puede cambiar el cargo o el turno de trabajo', 403);
         }
       }
+      // Quien edita su propia cuenta no cambia correo ni identificación (los cambia un administrador).
+      if (String(usuario.id) === String(empleado.id)) {
+        const cambiaCorreo =
+          correo_electronico !== undefined && correo_electronico.trim().toLowerCase() !== empleado.correo_electronico;
+        const cambiaIdentificacion = identificacion !== undefined && identificacion.trim() !== empleado.identificacion;
+        if (cambiaCorreo || cambiaIdentificacion) {
+          throw new ErrorNegocio(
+            'No puedes cambiar tu correo ni tu identificación. Pídelo a un administrador.',
+            403
+          );
+        }
+      }
       if (cambiaCargo) {
         comprobarCargoReservado(empleado.cargo, nuevoCargo);
         comprobarNivel(usuario, nuevoCargo, nivelDeCargo);

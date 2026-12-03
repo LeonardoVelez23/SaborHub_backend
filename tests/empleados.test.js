@@ -63,3 +63,48 @@ describe('Empleados: escalada de privilegios', () => {
     expect(res.status).toBe(200);
   });
 });
+
+describe('Empleados: correo e identificación de la propia cuenta', () => {
+  let admin, mesero, tokenMesero;
+
+  beforeEach(async () => {
+    await limpiarBase();
+    admin = await crearEmpleado('admin');
+    mesero = await crearEmpleado('mesero', { restaurante_id: admin.restaurante_id, sucursal_id: admin.sucursal_id });
+    tokenMesero = await login(mesero);
+  });
+
+  const editar = (token, id, cuerpo) => api().put(`/api/v1/empleados/${id}`).set(auth(token)).send(cuerpo);
+  const MENSAJE = 'No puedes cambiar tu correo ni tu identificación. Pídelo a un administrador.';
+
+  it('no puede cambiar su propio correo (403)', async () => {
+    const res = await editar(tokenMesero, mesero.id, { correo_electronico: 'otro@prueba.test' });
+    expect(res.status).toBe(403);
+    expect(res.body.message).toBe(MENSAJE);
+    await mesero.reload();
+    expect(mesero.correo_electronico).not.toBe('otro@prueba.test');
+  });
+
+  it('no puede cambiar su propia identificación (403)', async () => {
+    const res = await editar(tokenMesero, mesero.id, { identificacion: '0999999999' });
+    expect(res.status).toBe(403);
+    expect(res.body.message).toBe(MENSAJE);
+  });
+
+  it('reenviar el mismo correo e identificación se ignora (200)', async () => {
+    const res = await editar(tokenMesero, mesero.id, {
+      nombres: 'Nuevo',
+      correo_electronico: mesero.correo_electronico.toUpperCase(),
+      identificacion: mesero.identificacion
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.data.nombres).toBe('Nuevo');
+  });
+
+  it('el admin sí cambia el correo de un empleado de su alcance (200)', async () => {
+    const res = await editar(await login(admin), mesero.id, { correo_electronico: 'nuevo@prueba.test' });
+    expect(res.status).toBe(200);
+    await mesero.reload();
+    expect(mesero.correo_electronico).toBe('nuevo@prueba.test');
+  });
+});

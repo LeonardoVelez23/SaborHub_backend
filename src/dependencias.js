@@ -207,6 +207,7 @@ export const pagoTarjetaService = crearPagoTarjetaService({
 
 export const clienteService = crearClienteService({
   clientes: repositorios.clientes,
+  empleados: repositorios.empleados,
   afiliacion: afiliacionService,
   otps,
   contrasenias,
