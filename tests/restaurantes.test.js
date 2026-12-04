@@ -105,6 +105,55 @@ describe('Restaurantes y sucursales', () => {
     expect(typeof gestion.body.data.find((s) => s.id === A.id).latitud).toBe('number');
   });
 
+  it('google_place_id: opcional, 10 a 255 caracteres válidos, solo admin de restaurante y superadmin (RF-88, RN-75)', async () => {
+    const crear = (token, datos) => api().post('/api/v1/sucursales').set(auth(token)).send(datos);
+    const editar = (token, id, datos) => api().put(`/api/v1/sucursales/${id}`).set(auth(token)).send(datos);
+    const id = 'ChIJN1t_tDeuEmsRUsoyG83frY4';
+
+    // Se guarda recortado y se devuelve al crear y editar.
+    const nueva = await crear(adminX, { nombre: 'Norte', direccion: 'Av. Norte', google_place_id: `  ${id}  ` });
+    expect(nueva.status).toBe(201);
+    expect(nueva.body.data.google_place_id).toBe(id);
+    expect((await crear(adminX, { nombre: 'Sur', direccion: 'Av. Sur' })).body.data.google_place_id).toBeNull();
+
+    // Inválidos: corto, con espacios intermedios, caracteres no permitidos, largo y no texto.
+    const mensaje = /google_place_id no es válido/;
+    for (const malo of ['abc', 'ChIJ con espacios', 'ChIJ$%&/()=?¿ñ1234', 'a'.repeat(256)]) {
+      const res = await editar(adminX, A.id, { google_place_id: malo });
+      expect(res.status, malo).toBe(400);
+      expect(res.body.message).toMatch(mensaje);
+    }
+    expect((await editar(adminX, A.id, { google_place_id: 12345678901 })).status).toBe(400);
+    expect((await crear(adminX, { nombre: 'Este', direccion: 'Av. Este', google_place_id: 'abc' })).status).toBe(400);
+
+    // Válido (también 255), admin de restaurante y superadmin.
+    const largo = 'A'.repeat(255);
+    expect((await editar(adminX, A.id, { google_place_id: largo })).body.data.google_place_id).toBe(largo);
+    expect((await editar(superadmin, C.id, { google_place_id: id })).body.data.google_place_id).toBe(id);
+
+    // El admin de la sucursal no lo cambia.
+    expect((await editar(adminA, A.id, { google_place_id: id })).status).toBe(403);
+    expect((await editar(adminA, A.id, { telefono: '022' })).status).toBe(200);
+    await A.reload();
+    expect(A.google_place_id).toBe(largo);
+
+    // Sin enviarlo no cambia; null o vacío lo borra.
+    expect((await editar(adminX, A.id, { telefono: '023' })).body.data.google_place_id).toBe(largo);
+    expect((await editar(adminX, A.id, { google_place_id: id })).body.data.google_place_id).toBe(id);
+    expect((await editar(adminX, A.id, { google_place_id: null })).body.data.google_place_id).toBeNull();
+    await editar(adminX, A.id, { google_place_id: id });
+    expect((await editar(adminX, A.id, { google_place_id: '   ' })).body.data.google_place_id).toBeNull();
+
+    // Aparece en la lista pública, en el detalle público y en la gestión.
+    await editar(adminX, A.id, { google_place_id: id });
+    const publica = await api().get('/api/v1/sucursales');
+    expect(publica.body.data.find((s) => s.id === A.id).google_place_id).toBe(id);
+    expect(publica.body.data.find((s) => s.id === C.id).google_place_id).toBe(id);
+    expect((await api().get(`/api/v1/sucursales/${A.id}`)).body.data.google_place_id).toBe(id);
+    const gestion = await api().get('/api/v1/sucursales/gestion').set(auth(adminA));
+    expect(gestion.body.data.find((s) => s.id === A.id).google_place_id).toBe(id);
+  });
+
   it('la base rechaza una sola coordenada o fuera de rango', async () => {
     await expect(A.update({ latitud: 1, longitud: null })).rejects.toThrow();
     await expect(A.update({ latitud: 95, longitud: 0 })).rejects.toThrow();

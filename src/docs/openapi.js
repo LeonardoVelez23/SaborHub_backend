@@ -188,6 +188,7 @@ export const openapi = {
           horario: ref('Horario'),
           activa: { type: 'boolean' },
           payphone_store_id: { type: ['string', 'null'] },
+          google_place_id: { type: ['string', 'null'], pattern: '^[A-Za-z0-9_-]{10,255}$', description: 'RN-75: identificador de Google Maps (RF-88). Opcional; null o vacío lo borra; se recortan espacios. Solo admin_restaurante y superadmin (403 al admin de sucursal); 400 si no cumple.' },
           latitud: { type: ['number', 'null'], description: 'Ubicación del local (grados decimales); null si no se ha registrado.' },
           longitud: { type: ['number', 'null'], description: 'Ubicación del local; null si no se ha registrado.' },
           restaurante: { type: 'object', properties: { id: { type: 'integer' }, nombre: { type: 'string' }, estado: { type: 'string' } } }
@@ -205,6 +206,7 @@ export const openapi = {
           horario: ref('Horario'),
           latitud: { type: ['number', 'null'], description: 'Grados decimales; null si no se ha registrado. Con ella la app elige la sucursal más cercana (la ubicación del usuario no se envía).' },
           longitud: { type: ['number', 'null'], description: 'Ubicación del local; null si no se ha registrado.' },
+          google_place_id: { type: ['string', 'null'], description: 'Identificador de Google Maps (RN-75); null = la app no muestra enlaces a Google.' },
           abierta: { type: 'boolean', description: 'Si atiende ahora según su horario (RN-22).' },
           restaurante: { type: 'object', properties: { id: { type: 'integer' }, nombre: { type: 'string' } } }
         }
@@ -799,6 +801,7 @@ export const openapi = {
             horario: ref('Horario'),
             activa: { type: 'boolean' },
             payphone_store_id: { type: 'string' },
+            google_place_id: { type: ['string', 'null'], pattern: '^[A-Za-z0-9_-]{10,255}$', description: 'RN-75: identificador de Google Maps (RF-88). Opcional; null o vacío lo borra; se recortan espacios. Solo admin_restaurante y superadmin (403 al admin de sucursal); 400 si no cumple.' },
             latitud: { type: ['number', 'null'], minimum: -90, maximum: 90, description: 'Grados decimales (WGS84). Con longitud: las dos o ninguna; null las borra.' },
             longitud: { type: ['number', 'null'], minimum: -180, maximum: 180, description: 'Grados decimales (WGS84). Va con latitud.' },
           }
@@ -836,6 +839,7 @@ export const openapi = {
             horario: ref('Horario'),
             activa: { type: 'boolean' },
             payphone_store_id: { type: ['string', 'null'] },
+            google_place_id: { type: ['string', 'null'], pattern: '^[A-Za-z0-9_-]{10,255}$', description: 'RN-75: identificador de Google Maps (RF-88). Opcional; null o vacío lo borra; se recortan espacios. Solo admin_restaurante y superadmin (403 al admin de sucursal); 400 si no cumple.' },
             latitud: { type: ['number', 'null'], minimum: -90, maximum: 90, description: 'Grados decimales (WGS84). Con longitud: las dos o ninguna; null las borra.' },
             longitud: { type: ['number', 'null'], minimum: -180, maximum: 180, description: 'Grados decimales (WGS84). Va con latitud.' },
           }
