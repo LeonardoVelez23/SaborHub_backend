@@ -23,6 +23,21 @@ export const textoOpcional = (valor, campo, max) => {
 
 const sinIndefinidos = (datos) => Object.fromEntries(Object.entries(datos).filter(([, v]) => v !== undefined));
 
+/** RN-75: opcional; null o vacío lo borra; de 10 a 255 caracteres de A-Z, a-z, 0-9, _ y -. */
+export const googlePlaceIdDe = (valor) => {
+  if (valor === undefined) return undefined;
+  if (valor === null) return null;
+  if (typeof valor !== 'string') throw new ErrorNegocio('google_place_id debe ser texto');
+  const limpio = valor.trim();
+  if (!limpio) return null;
+  if (!/^[A-Za-z0-9_-]{10,255}$/.test(limpio)) {
+    throw new ErrorNegocio(
+      'google_place_id no es válido: use de 10 a 255 caracteres entre letras, números, guion y guion bajo, sin espacios'
+    );
+  }
+  return limpio;
+};
+
 const ESTADOS = ['activo', 'suspendido'];
 
 const coordenada = (valor, campo, limite) => {
@@ -218,7 +233,7 @@ export const crearSucursalService = ({ sucursales, reloj, avisos = SIN_AVISOS })
   };
 
   const datosDe = (entrada, { nuevo }) => {
-    const { nombre, direccion, telefono, horario, activa, payphone_store_id } = entrada;
+    const { nombre, direccion, telefono, horario, activa, payphone_store_id, google_place_id } = entrada;
     if (activa !== undefined && typeof activa !== 'boolean') throw new ErrorNegocio('activa debe ser true o false');
     return sinIndefinidos({
       nombre: nuevo || nombre !== undefined ? textoObligatorio(nombre, 'nombre', 150) : undefined,
@@ -227,6 +242,7 @@ export const crearSucursalService = ({ sucursales, reloj, avisos = SIN_AVISOS })
       horario: horario === undefined ? undefined : validarHorario(horario),
       activa,
       payphone_store_id: textoOpcional(payphone_store_id, 'payphone_store_id', 100),
+      google_place_id: googlePlaceIdDe(google_place_id),
       ...coordenadasDe(entrada)
     });
   };

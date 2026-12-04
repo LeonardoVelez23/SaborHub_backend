@@ -16,6 +16,8 @@ Sucursal.init(
     horario: { type: DataTypes.JSONB, allowNull: true },
     activa: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     payphone_store_id: { type: DataTypes.STRING(100), allowNull: true },
+    // Identificador de Google Maps para los enlaces de reseñas (RF-88, RN-75).
+    google_place_id: { type: DataTypes.STRING(255), allowNull: true },
     // Ubicación del local para que la app elija la más cercana. Van juntas
     // (ambas null o ambas con valor); Postgres devuelve NUMERIC como texto.
     latitud: {
