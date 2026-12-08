@@ -21,6 +21,10 @@ CarritoItem.init({
     type: DataTypes.INTEGER,
     allowNull: false,
     defaultValue: 0
+  },
+  nota: {
+    type: DataTypes.STRING(140),
+    allowNull: true
   }
 }, {
   sequelize,

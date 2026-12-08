@@ -1,9 +1,14 @@
 import { ErrorNegocio } from '../errors/ErrorNegocio.js';
-import { MAX_UNIDADES_POR_PRODUCTO } from './reglasPedido.js';
+import { MAX_UNIDADES_POR_PRODUCTO, normalizarNota } from './reglasPedido.js';
 
 export const MAX_PRODUCTOS = 100;
 
-/** Valida `items` (lista de {producto_id, cantidad}, sin repetidos). */
+/**
+ * Valida `items` (lista de {producto_id, cantidad, nota?}, sin repetidos).
+ * El carrito guarda un renglón por producto, con una sola nota (la clave es
+ * cliente + producto); el mismo producto con notas distintas solo existe al
+ * crear el pedido.
+ */
 export const validarItems = (items) => {
   if (!Array.isArray(items)) throw new ErrorNegocio('items debe ser una lista');
   if (items.length > MAX_PRODUCTOS) {
@@ -20,6 +25,7 @@ export const validarItems = (items) => {
     }
     if (vistos.has(id)) throw new ErrorNegocio('Un producto aparece más de una vez en el carrito');
     vistos.add(id);
+    normalizarNota(item.nota);
   }
 };
 
@@ -29,6 +35,7 @@ export const crearCarritoService = ({ carritos, transacciones }) => {
     items: (await carritos.items(clienteId)).map((item) => ({
       producto_id: item.producto_id,
       cantidad: item.cantidad,
+      nota: item.nota ?? null,
       producto: item.producto
     }))
   });
@@ -52,7 +59,7 @@ export const crearCarritoService = ({ carritos, transacciones }) => {
         await carritos.insertar(
           items
             .filter((i) => existentes.has(i.producto_id))
-            .map((i, posicion) => ({ cliente_id: clienteId, producto_id: i.producto_id, cantidad: i.cantidad, posicion })),
+            .map((i, posicion) => ({ cliente_id: clienteId, producto_id: i.producto_id, cantidad: i.cantidad, nota: normalizarNota(i.nota), posicion })),
           t
         );
       });

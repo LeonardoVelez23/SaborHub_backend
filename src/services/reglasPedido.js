@@ -63,6 +63,50 @@ export const agruparDetalles = (detalles) => {
   return cantidades;
 };
 
+export const MAX_NOTA = 140;
+
+/**
+ * Nota de un producto: texto plano recortado; vacía o ausente → null; más de
+ * 140 caracteres → 400. No se escapa HTML (la app no lo interpreta).
+ */
+export const normalizarNota = (nota) => {
+  if (nota === undefined || nota === null) return null;
+  if (typeof nota !== 'string') throw new ErrorNegocio('nota debe ser texto');
+  const limpia = nota.trim();
+  if (limpia === '') return null;
+  if ([...limpia].length > MAX_NOTA) throw new ErrorNegocio(`La nota admite como máximo ${MAX_NOTA} caracteres`);
+  return limpia;
+};
+
+/**
+ * Agrupa las líneas por producto y nota: la misma nota suma cantidades; notas
+ * distintas del mismo producto quedan como líneas separadas. El tope por
+ * producto (y el stock) se valida sobre el total del producto (agruparDetalles).
+ * Devuelve {cantidades: Map producto_id → total, grupos: [{producto_id, cantidad, nota}]}.
+ */
+export const agruparConNotas = (detalles) => {
+  const cantidades = agruparDetalles(detalles);
+  const grupos = new Map();
+  for (const item of detalles) {
+    const nota = normalizarNota(item.nota);
+    const clave = `${Number(item.producto_id)}\u0000${nota ?? ''}`;
+    const grupo = grupos.get(clave) ?? { producto_id: Number(item.producto_id), cantidad: 0, nota };
+    grupo.cantidad += item.cantidad;
+    grupos.set(clave, grupo);
+  }
+  return { cantidades, grupos: [...grupos.values()] };
+};
+
+/** Líneas por producto (calcularLineas) → líneas por producto y nota, con el total. */
+export const lineasConNotas = (lineas, grupos) => {
+  const precios = new Map(lineas.map((l) => [l.producto_id, l.precio_unitario]));
+  const resultado = grupos.map(({ producto_id, cantidad, nota }) => {
+    const precio = precios.get(producto_id);
+    return { producto_id, cantidad, precio_unitario: precio, subtotal: redondear(precio * cantidad), nota };
+  });
+  return { lineas: resultado, total: redondear(resultado.reduce((suma, l) => suma + l.subtotal, 0)) };
+};
+
 const redondear = (valor) => Math.round(valor * 100) / 100;
 
 /**

@@ -1,4 +1,4 @@
-import { Op, literal } from 'sequelize';
+import { Op, QueryTypes, literal } from 'sequelize';
 import { filtroSucursal, porId } from './alcance.js';
 
 const ATRIBUTOS_CLIENTE = [
@@ -65,13 +65,44 @@ export const crearPedidoRepository = (m) => {
     });
 
   return {
-    /** Con cliente, empleados y detalles; del más reciente al más antiguo. */
-    listar: ({ clienteId, alcance }) =>
+    /**
+     * Con cliente, empleados y detalles. Cliente: del más reciente al más
+     * antiguo. Personal (`cola`): por hora de retiro o, sin ella, de creación,
+     * del más próximo al más lejano.
+     */
+    listar: ({ clienteId, alcance, cola = false }) =>
       m.Pedido.findAll({
         where: { ...(clienteId ? { cliente_id: clienteId } : {}), ...filtroSucursal(alcance) },
         include: includeCompleto(),
-        order: [['createdAt', 'DESC']]
+        order: cola
+          ? [[literal('COALESCE("Pedido"."hora_retiro", "Pedido"."createdAt")'), 'ASC'], ['id', 'ASC']]
+          : [['createdAt', 'DESC']]
       }),
+
+    /**
+     * Minutos entre creación y "listo" de los últimos 20 pedidos listos de
+     * cada sucursal desde `desde` (una sola consulta).
+     */
+    minutosDePreparacion: (desde) =>
+      m.sequelize.query(
+        `SELECT sucursal_id, minutos FROM (
+           SELECT sucursal_id,
+                  EXTRACT(EPOCH FROM ("listo_en" - "createdAt")) / 60 AS minutos,
+                  ROW_NUMBER() OVER (PARTITION BY sucursal_id ORDER BY "listo_en" DESC) AS posicion
+             FROM "Pedidos"
+            WHERE "listo_en" IS NOT NULL AND "listo_en" >= :desde AND estado <> 'cancelado'
+         ) recientes
+         WHERE posicion <= 20 AND minutos >= 0`,
+        { replacements: { desde }, type: QueryTypes.SELECT }
+      ),
+
+    /** Pedidos en cola (antes de "listo") por sucursal. */
+    contarActivosPorSucursal: () =>
+      m.sequelize.query(
+        `SELECT sucursal_id, COUNT(*) AS cantidad FROM "Pedidos"
+          WHERE estado IN ('solicitado', 'confirmado', 'en preparación') GROUP BY sucursal_id`,
+        { type: QueryTypes.SELECT }
+      ),
 
     /** Pedidos de un cliente con detalles y pago (GET /pedidos/mios). */
     listarDeCliente: (clienteId) =>
@@ -84,6 +115,7 @@ export const crearPedidoRepository = (m) => {
             include: { model: m.Producto, as: 'producto', attributes: ATRIBUTOS_PRODUCTO }
           },
           { model: m.Pago, as: 'pago', attributes: ATRIBUTOS_PAGO },
+          { model: m.CalificacionPedido, as: 'calificacion', attributes: ['estrellas'], required: false },
           sucursalConRestaurante()
         ],
         order: [['id', 'DESC']]

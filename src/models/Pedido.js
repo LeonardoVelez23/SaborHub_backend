@@ -71,6 +71,16 @@ Pedido.init({
     type: DataTypes.INTEGER,
     allowNull: true,
     references: { model: 'Mesas', key: 'id' }
+  },
+  // Hora de retiro programada (solo en línea); null = lo antes posible.
+  hora_retiro: {
+    type: DataTypes.DATE,
+    allowNull: true
+  },
+  // Cuándo pasó a "listo" (una sola vez); base del tiempo estimado.
+  listo_en: {
+    type: DataTypes.DATE,
+    allowNull: true
   }
 }, {
   sequelize,

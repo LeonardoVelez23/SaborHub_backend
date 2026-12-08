@@ -32,7 +32,7 @@
  * titular de la plataforma, y un abogado debe revisar el texto antes de
  * publicar la app en las tiendas.
  */
-export const VERSION_LEGAL = '2026-12-03';
+export const VERSION_LEGAL = '2026-12-08';
 
 export const RESPONSABLE = {
   nombre: 'SaborHub, plataforma de pedidos a restaurantes',
@@ -193,6 +193,7 @@ const privacidad = {
         'Foto de perfil: solo si decides subirla. Es opcional.',
         'Ingreso con Google: si eliges registrarte o entrar con tu cuenta de Google, Google nos entrega tu nombre, tu correo y un identificador de tu cuenta de Google. No recibimos tu contraseña de Google ni accedemos a otros datos de esa cuenta.',
         'Carrito, pedidos y pagos: los productos y cantidades que dejas en tu carrito (para que no se pierdan al cerrar la aplicación o cambiar de teléfono); productos, cantidades, precios, fecha, hora, modalidad y estado de cada pedido; restaurante y sucursal de cada pedido; valor, método, estado y número de referencia de cada pago. En los pagos con tarjeta recibimos de Payphone solo el número de la transacción, el código de autorización, el monto y el resultado; nunca el número de la tarjeta, su fecha de vencimiento ni su código de seguridad.',
+        'Calificaciones: las estrellas (de 1 a 5) que das a un pedido entregado, con el restaurante y la sucursal a los que corresponde. Se usan para calcular la calificación promedio de cada local y recomendarlos. Si eliminas tu cuenta, se conservan solo las estrellas, sin ningún vínculo contigo.',
         'Seguridad: los códigos de un solo uso para recuperar o cambiar tu contraseña (guardados cifrados; vencen a los 15 minutos) y, si activas el ingreso con huella o rostro, una credencial del dispositivo (guardada cifrada), el nombre del tipo de teléfono y la fecha de su último uso.',
         'Datos técnicos: la dirección IP, la fecha y la hora de las solicitudes que la aplicación hace al servidor, que quedan en sus registros de funcionamiento.',
         'Notificaciones: si permites las notificaciones en tu teléfono, un código que identifica al teléfono para enviarle avisos (token de notificaciones), el tipo de sistema (Android o iOS) y la fecha de su último registro.',

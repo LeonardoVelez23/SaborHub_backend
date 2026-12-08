@@ -46,6 +46,11 @@ DetallePedido.init({
       return comoNumero(this.getDataValue('subtotal'));
     },
     allowNull: false
+  },
+  // Indicación del cliente para este producto (texto plano, máx. 140).
+  nota: {
+    type: DataTypes.STRING(140),
+    allowNull: true
   }
 }, {
   sequelize,

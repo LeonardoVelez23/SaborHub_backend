@@ -52,6 +52,7 @@
   "pedidoRoutes.js GET /": "admin,cajero,cliente,cocinero,empleado,mesero",
   "pedidoRoutes.js GET /:id": "-",
   "pedidoRoutes.js POST /": "admin,cajero,cliente,empleado,mesero",
+  "pedidoRoutes.js POST /:id/calificacion": "cliente",
   "pedidoRoutes.js PUT /:id": "admin,cajero,cocinero,empleado,mesero",
   "pedidoRoutes.js DELETE /:id": "admin",
   "perfilRoutes.js GET /": "cliente",
@@ -77,6 +78,7 @@
   "sucursalRoutes.js GET /": "-",
   "sucursalRoutes.js GET /gestion": "admin",
   "sucursalRoutes.js GET /:id": "-",
+  "sucursalRoutes.js GET /recomendadas": "-",
   "sucursalRoutes.js POST /": "admin",
   "sucursalRoutes.js PUT /:id": "admin"
 }
