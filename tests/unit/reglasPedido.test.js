@@ -55,3 +55,38 @@ describe('Reglas de pedido (sin base de datos)', () => {
     expect(esFechaValida('28/02/2026')).toBe(false);
   });
 });
+
+describe('Notas por producto', () => {
+  it('normaliza: recorta, vacía → null, máximo 140 caracteres, texto plano', async () => {
+    const { normalizarNota } = await import('../../src/services/reglasPedido.js');
+    expect(normalizarNota(undefined)).toBeNull();
+    expect(normalizarNota('   ')).toBeNull();
+    expect(normalizarNota('  sin cebolla ')).toBe('sin cebolla');
+    expect(normalizarNota('<b>sin sal</b> & más')).toBe('<b>sin sal</b> & más');
+    expect(normalizarNota('a'.repeat(140))).toHaveLength(140);
+    expect(() => normalizarNota('a'.repeat(141))).toThrow('140');
+    expect(() => normalizarNota(5)).toThrow('texto');
+  });
+
+  it('agrupa por producto y nota; el tope se valida sobre el total del producto', async () => {
+    const { agruparConNotas } = await import('../../src/services/reglasPedido.js');
+    const { cantidades, grupos } = agruparConNotas([
+      { producto_id: 1, cantidad: 1, nota: 'sin cebolla' },
+      { producto_id: 1, cantidad: 2, nota: ' sin cebolla ' },
+      { producto_id: 1, cantidad: 1 },
+      { producto_id: 2, cantidad: 1, nota: '' }
+    ]);
+    expect(cantidades.get(1)).toBe(4);
+    expect(grupos).toEqual([
+      { producto_id: 1, cantidad: 3, nota: 'sin cebolla' },
+      { producto_id: 1, cantidad: 1, nota: null },
+      { producto_id: 2, cantidad: 1, nota: null }
+    ]);
+    expect(() =>
+      agruparConNotas([
+        { producto_id: 1, cantidad: 30, nota: 'a' },
+        { producto_id: 1, cantidad: 30, nota: 'b' }
+      ])
+    ).toThrow('Cantidad máxima');
+  });
+});

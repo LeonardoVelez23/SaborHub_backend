@@ -20,6 +20,7 @@ import { crearRestauranteRepository } from './repositories/restauranteRepository
 import { crearAfiliacionRepository } from './repositories/afiliacionRepository.js';
 import { crearMesaRepository } from './repositories/mesaRepository.js';
 import { crearDispositivoRepository } from './repositories/dispositivoRepository.js';
+import { crearCalificacionRepository } from './repositories/calificacionRepository.js';
 import { crearIdentidadRepository } from './repositories/identidadRepository.js';
 import { crearDispositivoService } from './services/dispositivoService.js';
 import { crearNotificacionService } from './services/notificacionService.js';
@@ -48,6 +49,7 @@ import { crearSesionService } from './services/sesionService.js';
 import { crearAuthService } from './services/authService.js';
 import { crearBiometricoService } from './services/biometricoService.js';
 import { crearCarritoService } from './services/carritoService.js';
+import { crearTiempoEstimadoService } from './services/tiempoEstimadoService.js';
 import { sendPasswordResetEmail } from './services/emailService.js';
 import { nivelDeCargo, rolDeCargo } from './utils/roles.js';
 import { emitirToken } from './utils/sesion.js';
@@ -55,6 +57,8 @@ import { VERSION_LEGAL } from './legal/documentos.js';
 import { crearPagoTarjetaService } from './services/pagoTarjetaService.js';
 import { crearPasarelaPayphone } from './services/pasarelas/payphone.js';
 import { ahoraLocal } from './utils/reloj.js';
+import { crearCalificacionService } from './services/calificacionService.js';
+import { crearRecomendadorService } from './services/recomendadorService.js';
 import { politicas } from './services/politicas.js';
 
 /**
@@ -84,7 +88,8 @@ const repositorios = {
   afiliaciones: crearAfiliacionRepository(modelos),
   mesas: crearMesaRepository(modelos),
   dispositivos: crearDispositivoRepository(modelos),
-  identidades: crearIdentidadRepository(modelos)
+  identidades: crearIdentidadRepository(modelos),
+  calificaciones: crearCalificacionRepository(modelos)
 };
 
 const contrasenias = crearContrasenias(bcrypt);
@@ -135,6 +140,9 @@ export const afiliacionService = crearAfiliacionService({
   versionLegal: VERSION_LEGAL
 });
 
+/** Tiempo estimado de preparación por sucursal (mediana reciente + cola). */
+export const tiempoEstimadoService = crearTiempoEstimadoService({ pedidos: repositorios.pedidos });
+
 export const pedidoService = crearPedidoService({
   afiliacion: afiliacionService,
   pedidos: repositorios.pedidos,
@@ -149,7 +157,9 @@ export const pedidoService = crearPedidoService({
   avisos,
   politicas,
   transacciones,
-  reloj: () => ahoraLocal()
+  reloj: () => ahoraLocal(),
+  aLocal: (instante) => ahoraLocal(instante),
+  tiempos: tiempoEstimadoService
 });
 
 /** Dashboard (RF-29 a RF-33). */
@@ -237,6 +247,7 @@ export const privacidadService = crearPrivacidadService({
   afiliaciones: repositorios.afiliaciones,
   dispositivos: repositorios.dispositivos,
   identidades: repositorios.identidades,
+  calificaciones: repositorios.calificaciones,
   contrasenias,
   transacciones,
   // Cuenta sin contraseña propia: se confirma volviendo a entrar con el proveedor (RN-33).
@@ -274,6 +285,22 @@ export const mesaService = crearMesaService({ mesas: repositorios.mesas, sucursa
 
 export const sucursalService = crearSucursalService({
   sucursales: repositorios.sucursales,
+  calificaciones: repositorios.calificaciones,
+  tiempos: tiempoEstimadoService,
   avisos,
   reloj: () => ahoraLocal()
+});
+
+/** Calificación de 1 a 5 de un pedido entregado. */
+export const calificacionService = crearCalificacionService({
+  calificaciones: repositorios.calificaciones,
+  pedidos: repositorios.pedidos,
+  sucursales: repositorios.sucursales
+});
+
+/** GET /sucursales/recomendadas. */
+export const recomendadorService = crearRecomendadorService({
+  catalogo: sucursalService,
+  productos: repositorios.productos,
+  calificaciones: repositorios.calificaciones
 });

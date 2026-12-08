@@ -1,4 +1,5 @@
 import { GRUPO, ROL } from '../utils/roles.js';
+import { CLAVES_COCINA } from '../utils/cocinas.js';
 /**
  * Contrato de la API (OpenAPI 3.1). Se sirve en GET /api/v1/openapi.json y
  * se puede abrir en https://editor.swagger.io (File → Import URL).
@@ -157,6 +158,13 @@ export const openapi = {
         additionalProperties: lista({ type: 'array', items: { type: 'string', pattern: '^\\d{2}:\\d{2}$' }, minItems: 2, maxItems: 2 }),
         example: { lunes: [['07:00', '16:00']], sabado: [['08:00', '12:00']] }
       },
+      EtiquetasCocina: {
+        type: 'array',
+        maxItems: 5,
+        uniqueItems: true,
+        items: { enum: CLAVES_COCINA },
+        description: 'Etiquetas de cocina del restaurante (catálogo fijo, máx. 5, sin repetidos). Solo superadmin y el admin_restaurante del propio restaurante las cambian (PUT /restaurantes/{id}); null o [] las borra. 400 si alguna no es del catálogo.'
+      },
       Restaurante: {
         type: 'object',
         properties: {
@@ -172,6 +180,7 @@ export const openapi = {
           membresia_estado: { enum: ['sin_fecha', 'al_dia', 'por_vencer', 'vencida'], description: 'vencida: antes de hoy; por_vencer: de hoy a 7 días; al_dia: más de 7 días; sin_fecha: sin vencimiento.' },
           membresia_dias_restantes: { type: ['integer', 'null'], description: 'Días hasta el vencimiento; negativo si ya venció.' },
           sucursales_total: { type: 'integer' },
+          etiquetas_cocina: ref('EtiquetasCocina'),
           createdAt: { type: 'string', format: 'date-time' },
           updatedAt: { type: 'string', format: 'date-time' }
         }
@@ -208,7 +217,36 @@ export const openapi = {
           longitud: { type: ['number', 'null'], description: 'Ubicación del local; null si no se ha registrado.' },
           google_place_id: { type: ['string', 'null'], description: 'Identificador de Google Maps (RN-75); null = la app no muestra enlaces a Google.' },
           abierta: { type: 'boolean', description: 'Si atiende ahora según su horario (RN-22).' },
+          tiempo_estimado_min: { type: 'integer', minimum: 5, maximum: 90, description: 'Minutos estimados de preparación: mediana de sus últimos 20 pedidos listos en 14 días (15 con menos de 3) + 2 por pedido en cola.' },
+          etiquetas_cocina: { ...ref('EtiquetasCocina'), description: 'Etiquetas de cocina de su restaurante ([] si no tiene).' },
+          calificacion_promedio: { type: ['number', 'null'], minimum: 1, maximum: 5, description: 'Promedio de las estrellas de la sucursal, 1 decimal; null si aún no tiene calificaciones.' },
+          calificaciones_total: { type: 'integer', minimum: 0, description: 'Cantidad de calificaciones de la sucursal.' },
           restaurante: { type: 'object', properties: { id: { type: 'integer' }, nombre: { type: 'string' } } }
+        }
+      },
+      SucursalRecomendada: {
+        description: 'SucursalPublica más el puntaje de la búsqueda.',
+        allOf: [
+          ref('SucursalPublica'),
+          {
+            type: 'object',
+            properties: {
+              puntaje: { type: 'number', minimum: 0, maximum: 1, description: '2 decimales. 0.45 nota bayesiana (m=5, promedio global o 4.0) + 0.30 coincidencia (etiqueta 1, producto 0.7, nombre 0.5) + 0.15 cercanía 1/(1+km/3) + 0.10 abierta ahora. Sin ubicación, el peso de la cercanía pasa a nota (0.54) y coincidencia (0.36).' },
+              distancia_km: { type: ['number', 'null'], description: '1 decimal; null sin lat/lng o si la sucursal no tiene coordenadas.' },
+              coincidencias: { type: 'array', maxItems: 3, items: { type: 'string' }, example: ['Etiqueta: Mariscos', 'Producto: Ceviche de camarón'], description: 'Por qué coincide: «Etiqueta: …», «Producto: …» o «Nombre: …».' }
+            }
+          }
+        ]
+      },
+      Calificacion: {
+        type: 'object',
+        properties: {
+          id: { type: 'integer' },
+          pedido_id: { type: 'integer' },
+          sucursal_id: { type: 'integer' },
+          restaurante_id: { type: 'integer' },
+          estrellas: { type: 'integer', minimum: 1, maximum: 5 },
+          createdAt: { type: 'string', format: 'date-time' }
         }
       },
       Categoria: {
@@ -340,6 +378,7 @@ export const openapi = {
           cantidad: { type: 'integer', minimum: 1, maximum: 50 },
           precio_unitario: { type: 'number' },
           subtotal: { type: 'number' },
+          nota: { type: ['string', 'null'], maxLength: 140, description: 'Indicación del cliente para este producto (texto plano).' },
           producto: {
             type: 'object',
             properties: {
@@ -382,6 +421,8 @@ export const openapi = {
           empleado_preparacion_id: { type: ['integer', 'null'] },
           sucursal_id: { type: 'integer', description: 'La de sus productos (RN-20).' },
           mesa_id: { type: ['integer', 'null'], description: 'Mesa de un pedido presencial del personal (RN-39).' },
+          hora_retiro: { type: ['string', 'null'], format: 'date-time', description: 'Hora de retiro programada (solo pedidos en línea); null = lo antes posible.' },
+          listo_en: { type: ['string', 'null'], format: 'date-time', description: 'Cuándo pasó a "listo" (una sola vez).' },
           createdAt: { type: 'string', format: 'date-time' },
           updatedAt: { type: 'string', format: 'date-time' },
           cliente: {
@@ -424,6 +465,9 @@ export const openapi = {
           valor_total: { type: 'number' },
           sucursal_id: { type: 'integer' },
           sucursal: { type: 'object', description: 'id, nombre y restaurante {id, nombre}' },
+          hora_retiro: { type: ['string', 'null'], format: 'date-time', description: 'Hora de retiro programada; null = lo antes posible.' },
+          listo_estimado_en: { type: ['string', 'null'], format: 'date-time', description: 'Solo antes de "listo": max(hora_retiro, creación + tiempo_estimado_min de la sucursal); en otros estados, null.' },
+          calificacion: { type: ['integer', 'null'], minimum: 1, maximum: 5, description: 'Estrellas que el cliente dio al pedido; null si no lo ha calificado.' },
           detalles: lista(ref('DetallePedido')),
           pago: {
             oneOf: [{ type: 'null' }, ref('Pago')],
@@ -451,6 +495,7 @@ export const openapi = {
             properties: {
               producto_id: { type: 'integer' },
               cantidad: { type: 'integer', minimum: 1, maximum: 50 },
+              nota: { type: ['string', 'null'], maxLength: 140 },
               producto: {
                 type: 'object',
                 description: 'Datos vigentes: id, nombre, precio, cantidad_disponible, estado, imagen_codigo, imagen_url'
@@ -707,7 +752,7 @@ export const openapi = {
         ...cuerpo({
           type: 'object',
           required: ['nombre'],
-          properties: { nombre: { type: 'string' }, ruc: { type: 'string', pattern: '^\\d{13}$' }, telefono: { type: 'string' }, correo_electronico: { type: 'string' } }
+          properties: { nombre: { type: 'string' }, ruc: { type: 'string', pattern: '^\\d{13}$' }, telefono: { type: 'string' }, correo_electronico: { type: 'string' }, etiquetas_cocina: ref('EtiquetasCocina') }
         }),
         responses: { ...ok('Creado', ref('Restaurante'), '201'), ...E400, ...E401, ...E403 }
       }
@@ -758,6 +803,7 @@ export const openapi = {
             ruc: { type: ['string', 'null'] },
             telefono: { type: ['string', 'null'] },
             correo_electronico: { type: ['string', 'null'] },
+            etiquetas_cocina: ref('EtiquetasCocina'),
             estado: { enum: ['activo', 'suspendido'] },
             motivo_suspension: { type: 'string', minLength: 1, maxLength: 500, description: 'Solo superadmin y solo con estado suspendido (o ya suspendido). Reactivar lo borra junto con suspendido_en.' },
             membresia_vence_en: { type: ['string', 'null'], format: 'date', description: 'AAAA-MM-DD válida o null. Solo superadmin (otro: 403).' }
@@ -781,7 +827,7 @@ export const openapi = {
       get: {
         tags: ['Restaurantes'],
         summary: 'Sucursales activas de restaurantes activos, para elegir en la app (RF-37)',
-        description: 'Ordenadas por restaurante y nombre; incluyen si están abiertas ahora.',
+        description: 'Ordenadas por restaurante y nombre; incluyen si están abiertas ahora, las etiquetas de cocina del restaurante y la calificación promedio y total de cada sucursal.',
         responses: ok('Lista', lista(ref('SucursalPublica')))
       },
       post: {
@@ -807,6 +853,19 @@ export const openapi = {
           }
         }),
         responses: { ...ok('Creada', ref('Sucursal'), '201'), ...E400, ...E401, ...E403 }
+      }
+    },
+    '/sucursales/recomendadas': {
+      get: {
+        tags: ['Restaurantes'],
+        summary: 'Recomendar sucursales según lo que el cliente busca (público)',
+        description: 'Entre las sucursales activas de restaurantes activos, devuelve hasta 10 que coinciden con `q` (sin tildes ni mayúsculas) por etiqueta de cocina (clave, nombre o sinónimos como ceviche → mariscos), nombre del restaurante o de la sucursal, o nombre o descripción de un producto disponible; ordenadas por `puntaje`. Sin coincidencias: lista vacía. Nunca incluye datos de clientes.',
+        parameters: [
+          { name: 'q', in: 'query', required: true, schema: { type: 'string', minLength: 2, maxLength: 60 } },
+          { name: 'lat', in: 'query', required: false, schema: { type: 'number', minimum: -90, maximum: 90 }, description: 'Va junto con lng; la ubicación no se guarda.' },
+          { name: 'lng', in: 'query', required: false, schema: { type: 'number', minimum: -180, maximum: 180 } }
+        ],
+        responses: { ...ok('Lista ordenada por puntaje', lista(ref('SucursalRecomendada'))), ...E400 }
       }
     },
     '/sucursales/gestion': {
@@ -1214,8 +1273,8 @@ export const openapi = {
     '/pedidos': {
       get: {
         tags: ['Pedidos'],
-        summary: 'Pedidos, del más reciente al más antiguo (RF-16)',
-        description: 'Un cliente recibe solo los suyos. El personal, los de su alcance (RN-21), y puede filtrar por cliente.',
+        summary: 'Pedidos (RF-16)',
+        description: 'Un cliente recibe solo los suyos, del más reciente al más antiguo. El personal, los de su alcance (RN-21), ordenados como cola: por hora de retiro (o de creación si no tiene) ascendente; puede filtrar por cliente.',
         ...protegido([...GRUPO.CLIENTE, ...GRUPO.PERSONAL]),
         parameters: [{ name: 'cliente_id', in: 'query', schema: { type: 'integer', minimum: 1 } }],
         responses: { ...ok('Lista', lista(ref('Pedido'))), ...E400, ...E401, ...E403 }
@@ -1244,8 +1303,17 @@ export const openapi = {
             detalles: lista({
               type: 'object',
               required: ['producto_id', 'cantidad'],
-              properties: { producto_id: { type: 'integer' }, cantidad: { type: 'integer', minimum: 1 } }
+              properties: {
+                producto_id: { type: 'integer' },
+                cantidad: { type: 'integer', minimum: 1 },
+                nota: { type: ['string', 'null'], maxLength: 140, description: 'Opcional; se recorta, vacía = null, más de 140 caracteres = 400. Líneas del mismo producto se agrupan solo con la misma nota.' }
+              }
             }),
+            hora_retiro: {
+              type: ['string', 'null'],
+              format: 'date-time',
+              description: 'Opcional, ISO 8601 con zona. Solo pedidos en línea (en presencial: null se ignora, con valor 400). Entre 15 minutos y 24 horas desde ahora y dentro de un tramo abierto de la sucursal; una sucursal cerrada ahora acepta pedidos programados para cuando abra. Sin ella: lo antes posible (exige sucursal abierta).'
+            },
             cliente_id: {
               type: 'integer',
               description: 'Solo personal. Obligatorio en pedidos en línea; sin él, un pedido presencial es del consumidor final.'
@@ -1307,6 +1375,21 @@ export const openapi = {
         description: 'Del más reciente (id mayor) al más antiguo. La app consulta cada 3 s mientras haya pedidos en curso (RF-27).',
         ...protegido(GRUPO.CLIENTE),
         responses: { ...ok('Lista', lista(ref('MiPedido'))), ...E401, ...E403 }
+      }
+    },
+    '/pedidos/{id}/calificacion': {
+      parameters: [idParam()],
+      post: {
+        tags: ['Pedidos'],
+        summary: 'Calificar un pedido entregado de 1 a 5 estrellas',
+        description: 'Solo el cliente dueño del pedido (otro: 403), solo si está `entregado` (si no, 400) y una sola vez (409). `estrellas` es un entero de 1 a 5 (400). No se puede editar.',
+        ...protegido(GRUPO.CLIENTE),
+        ...cuerpo({
+          type: 'object',
+          required: ['estrellas'],
+          properties: { estrellas: { type: 'integer', minimum: 1, maximum: 5 } }
+        }),
+        responses: { ...ok('Calificación registrada', ref('Calificacion'), '201'), ...E400, ...E401, ...E403, ...E404, ...error('409', 'El pedido ya fue calificado') }
       }
     },
     '/pedidos/{id}': {
@@ -1628,7 +1711,11 @@ export const openapi = {
             items: lista({
               type: 'object',
               required: ['producto_id', 'cantidad'],
-              properties: { producto_id: { type: 'integer', minimum: 1 }, cantidad: { type: 'integer', minimum: 1, maximum: 50 } }
+              properties: {
+                producto_id: { type: 'integer', minimum: 1 },
+                cantidad: { type: 'integer', minimum: 1, maximum: 50 },
+                nota: { type: ['string', 'null'], maxLength: 140, description: 'Una nota por producto (el carrito guarda un renglón por producto).' }
+              }
             })
           }
         }),
@@ -1690,6 +1777,7 @@ export const openapi = {
               restaurantes: lista({ type: 'object', description: 'restaurante, estado, origen, version_legal, afiliado_en (con quién compartió sus datos)' }),
               notificaciones: lista({ type: 'object', description: 'plataforma, token (FCM), ultimo_registro: teléfonos que reciben notificaciones push' }),
               proveedores_vinculados: lista(ref('ProveedorVinculado')),
+              calificaciones: lista({ type: 'object', description: 'pedido_id, estrellas, calificado_en (las estrellas dadas a pedidos entregados)' }),
               aceptacion_legal: { type: ['object', 'null'], description: 'version, aceptado_en' },
               pedidos: lista({ type: 'object', description: 'id, fecha, hora, modalidad, estado, valor_total, productos[], pago' })
             }

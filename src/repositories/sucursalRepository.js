@@ -6,7 +6,7 @@ const PUBLICOS = ['id', 'restaurante_id', 'nombre', 'direccion', 'telefono', 'ho
 
 /** Sucursales. `m` son los modelos (se leen al usarse). */
 export const crearSucursalRepository = (m) => {
-  const restaurantePublico = (atributos = ['id', 'nombre']) => ({
+  const restaurantePublico = (atributos = ['id', 'nombre', 'etiquetas_cocina']) => ({
     model: m.Restaurante,
     as: 'restaurante',
     attributes: atributos,

@@ -3,8 +3,12 @@ import { RegistroDuplicado } from '../errors/RegistroDuplicado.js';
 import { alcanceDe } from './alcance.js';
 import { abiertaEn, validarHorario } from './horario.js';
 import { SIN_AVISOS } from './avisoCatalogoService.js';
+import { SIN_TIEMPOS } from './tiempoEstimadoService.js';
+import { TIEMPO_BASE_MIN } from './tiempoEstimado.js';
 import { ahoraLocal } from '../utils/reloj.js';
 import * as membresia from './membresia.js';
+import { promedioDe } from './calificaciones.js';
+import { CLAVES_COCINA, MAX_ETIQUETAS_COCINA } from '../utils/cocinas.js';
 
 /** Texto obligatorio recortado, con largo máximo. */
 export const textoObligatorio = (valor, campo, max) => {
@@ -36,6 +40,25 @@ export const googlePlaceIdDe = (valor) => {
     );
   }
   return limpio;
+};
+
+/**
+ * Etiquetas de cocina: undefined = no cambia; null = ninguna; si no, un arreglo
+ * de claves del catálogo (utils/cocinas.js), sin repetidos y con un máximo.
+ */
+export const etiquetasCocinaDe = (valor) => {
+  if (valor === undefined) return undefined;
+  if (valor === null) return [];
+  if (!Array.isArray(valor)) throw new ErrorNegocio('etiquetas_cocina debe ser una lista de etiquetas');
+  if (valor.length > MAX_ETIQUETAS_COCINA) {
+    throw new ErrorNegocio(`etiquetas_cocina admite como máximo ${MAX_ETIQUETAS_COCINA} etiquetas`);
+  }
+  const invalida = valor.find((e) => typeof e !== 'string' || !CLAVES_COCINA.includes(e));
+  if (invalida !== undefined) {
+    throw new ErrorNegocio(`Etiqueta de cocina inválida: ${String(invalida)} (usa ${CLAVES_COCINA.join(', ')})`);
+  }
+  if (new Set(valor).size !== valor.length) throw new ErrorNegocio('etiquetas_cocina no admite etiquetas repetidas');
+  return [...valor];
 };
 
 const ESTADOS = ['activo', 'suspendido'];
@@ -98,7 +121,8 @@ export const crearRestauranteService = ({
       nombre: nuevo || nombre !== undefined ? textoObligatorio(nombre, 'nombre', 150) : undefined,
       ruc: textoOpcional(ruc, 'ruc', 13),
       telefono: textoOpcional(telefono, 'telefono', 20),
-      correo_electronico: textoOpcional(correo_electronico, 'correo_electronico', 150)?.toLowerCase()
+      correo_electronico: textoOpcional(correo_electronico, 'correo_electronico', 150)?.toLowerCase(),
+      etiquetas_cocina: etiquetasCocinaDe(entrada.etiquetas_cocina)
     };
     if (datos.ruc && !/^\d{13}$/.test(datos.ruc)) throw new ErrorNegocio('El RUC debe tener 13 dígitos');
     if (datos.correo_electronico && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(datos.correo_electronico)) {
@@ -212,13 +236,35 @@ export const RESTAURANTE_AL_CREAR_SUCURSAL = Object.freeze({
   restaurante: (alcance) => alcance.restauranteId
 });
 
-export const crearSucursalService = ({ sucursales, reloj, avisos = SIN_AVISOS }) => {
+export const crearSucursalService = ({
+  sucursales,
+  reloj,
+  avisos = SIN_AVISOS,
+  calificaciones = null,
+  tiempos = SIN_TIEMPOS
+}) => {
   const nivel = (usuario) => alcanceDe(usuario).nivel;
 
-  /** Lo que ve el cliente, con si atiende ahora. */
-  const publica = (fila) => {
-    const datos = fila.toJSON ? fila.toJSON() : { ...fila };
-    return { ...datos, abierta: abiertaEn(datos.horario, reloj()) };
+  /** Resumen de calificaciones por sucursal: Map(sucursal_id → {total, suma}). */
+  const resumenes = async () =>
+    new Map(((await calificaciones?.resumenPorSucursal()) ?? []).map((r) => [r.sucursal_id, r]));
+
+  /**
+   * Lo que ve el cliente: si atiende ahora, las etiquetas de cocina de su
+   * restaurante y su calificación promedio (1 decimal) con el total.
+   */
+  const publica = (fila, resumen = new Map(), estimar = () => TIEMPO_BASE_MIN) => {
+    const { restaurante, ...datos } = fila.toJSON ? fila.toJSON() : { ...fila };
+    const { total = 0, suma = 0 } = resumen.get(datos.id) ?? {};
+    return {
+      ...datos,
+      restaurante: restaurante && { id: restaurante.id, nombre: restaurante.nombre },
+      etiquetas_cocina: restaurante?.etiquetas_cocina ?? [],
+      calificacion_promedio: promedioDe(suma, total),
+      calificaciones_total: total,
+      abierta: abiertaEn(datos.horario, reloj()),
+      tiempo_estimado_min: estimar(datos.id)
+    };
   };
 
   const unico = async (operacion) => {
@@ -248,12 +294,15 @@ export const crearSucursalService = ({ sucursales, reloj, avisos = SIN_AVISOS })
   };
 
   return {
-    listarPublicas: async () => (await sucursales.listarPublicas()).map(publica),
+    listarPublicas: async () => {
+      const [resumen, estimar] = await Promise.all([resumenes(), tiempos.estimador()]);
+      return (await sucursales.listarPublicas()).map((s) => publica(s, resumen, estimar));
+    },
 
     obtenerPublica: async (id) => {
       const sucursal = await sucursales.buscarPublica(id);
       if (!sucursal) throw new ErrorNegocio('Sucursal no encontrada', 404);
-      return publica(sucursal);
+      return publica(sucursal, await resumenes(), await tiempos.estimador());
     },
 
     listar: (usuario) => sucursales.listar(alcanceDe(usuario)),

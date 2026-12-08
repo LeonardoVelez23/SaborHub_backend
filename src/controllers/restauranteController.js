@@ -1,4 +1,4 @@
-import { restauranteService, sucursalService } from '../dependencias.js';
+import { restauranteService, sucursalService, recomendadorService } from '../dependencias.js';
 
 /** Restaurantes y sucursales: solo HTTP (reglas en services/restauranteService.js). */
 
@@ -29,6 +29,7 @@ export const renovarMembresia = manejar(
 );
 
 export const getSucursalesPublicas = manejar(() => sucursalService.listarPublicas());
+export const getSucursalesRecomendadas = manejar((req) => recomendadorService.recomendadas(req.query));
 export const getSucursalPublica = manejar((req) => sucursalService.obtenerPublica(req.params.id));
 export const getSucursalesGestion = manejar((req) => sucursalService.listar(req.user));
 export const createSucursal = manejar((req) => sucursalService.crear(req.user, req.body ?? {}), {

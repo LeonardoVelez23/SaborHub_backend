@@ -14,6 +14,14 @@ export const crearProductoRepository = (m) => {
         order: [['nombre', 'ASC']]
       }),
 
+    /** Nombre y descripción de los productos disponibles de esas sucursales (búsqueda del recomendador). */
+    textosDeSucursales: (sucursalIds) =>
+      m.Producto.findAll({
+        where: { sucursal_id: sucursalIds, estado: 'disponible' },
+        attributes: ['sucursal_id', 'nombre', 'descripcion'],
+        raw: true
+      }),
+
     buscarConCategoria: (id) => m.Producto.findByPk(id, { include: conCategoria }),
 
     /** Para modificarlo: solo si está en el alcance. */

@@ -12,6 +12,7 @@ export const crearPrivacidadService = ({
   afiliaciones,
   dispositivos,
   identidades,
+  calificaciones,
   contrasenias,
   transacciones,
   confirmarSinContrasenia,
@@ -29,6 +30,7 @@ export const crearPrivacidadService = ({
     const restaurantes = await afiliaciones.delCliente(cliente.id);
     const telefonos = await dispositivos.delCliente(cliente.id);
     const proveedores = (await identidades?.delCliente(cliente.id)) ?? [];
+    const estrellas = (await calificaciones?.delCliente(cliente.id)) ?? [];
 
     return {
       generado_en: ahora().toISOString(),
@@ -68,6 +70,7 @@ export const crearPrivacidadService = ({
       carrito: carrito.map((item) => ({
         producto: item.producto?.nombre ?? null,
         cantidad: item.cantidad,
+        nota: item.nota ?? null,
         agregado_en: item.createdAt
       })),
       // Con qué restaurantes compartió sus datos (RF-43).
@@ -77,6 +80,12 @@ export const crearPrivacidadService = ({
         origen: a.origen,
         version_legal: a.legal_version,
         afiliado_en: a.afiliado_en
+      })),
+      // Estrellas que dio a pedidos entregados.
+      calificaciones: estrellas.map((c) => ({
+        pedido_id: c.pedido_id,
+        estrellas: c.estrellas,
+        calificado_en: c.createdAt
       })),
       aceptacion_legal: cliente.legal_version
         ? { version: cliente.legal_version, aceptado_en: cliente.legal_aceptado_en }
@@ -88,11 +97,13 @@ export const crearPrivacidadService = ({
         modalidad: p.modalidad,
         estado: p.estado,
         valor_total: p.valor_total,
+        hora_retiro: p.hora_retiro ?? null,
         productos: p.detalles.map((d) => ({
           producto: d.producto?.nombre ?? null,
           cantidad: d.cantidad,
           precio_unitario: d.precio_unitario,
-          subtotal: d.subtotal
+          subtotal: d.subtotal,
+          nota: d.nota ?? null
         })),
         pago: p.pago
       }))
@@ -135,6 +146,8 @@ export const crearPrivacidadService = ({
       await dispositivos.eliminarDelCliente(cliente.id, t);
       // Un ingreso posterior con el mismo Google o Apple empieza de cero (RN-34).
       await identidades?.eliminarDelCliente(cliente.id, t);
+      // Las estrellas se conservan para el promedio de la sucursal, sin vínculo con el cliente.
+      await calificaciones?.anonimizarDelCliente(cliente.id, t);
       await clientes.actualizar(
         cliente,
         {

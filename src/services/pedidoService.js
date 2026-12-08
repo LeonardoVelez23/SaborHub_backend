@@ -5,11 +5,15 @@ import { SIN_NOTIFICACIONES } from './notificacionService.js';
 import { SIN_AVISOS } from './avisoCatalogoService.js';
 import { SIN_FILTRO, alcanceDe, sucursalDeProductos } from './alcance.js';
 import { abiertaEn } from './horario.js';
+import { validarHoraRetiro, validarHorarioDeRetiro } from './horaRetiro.js';
+import { SIN_TIEMPOS } from './tiempoEstimadoService.js';
+import { listoEstimadoEn } from './tiempoEstimado.js';
 import {
   ESTADOS_CON_RESPONSABLE,
   ESTADOS_ELIMINABLES,
-  agruparDetalles,
+  agruparConNotas,
   calcularLineas,
+  lineasConNotas,
   cantidadesDeLineas,
   estadoPagoAlCancelar,
   validarCambioDeMesero,
@@ -24,6 +28,9 @@ import {
  *
  * `usuario` es el de la sesión: {id, rol}.
  */
+/** Estados previos a "listo": el pedido está en la cola de la cocina. */
+const ESTADOS_EN_COLA = ['solicitado', 'confirmado', 'en preparación'];
+
 export const crearPedidoService = ({
   pedidos,
   productos,
@@ -36,6 +43,9 @@ export const crearPedidoService = ({
   afiliacion,
   transacciones,
   reloj,
+  ahora = () => new Date(),
+  aLocal = null,
+  tiempos = SIN_TIEMPOS,
   notificaciones = SIN_NOTIFICACIONES,
   avisos = SIN_AVISOS,
   politicas = politicasBase
@@ -57,13 +67,15 @@ export const crearPedidoService = ({
    * La sucursal recibe pedidos: activa, con su restaurante activo y dentro de su horario (RN-22).
    * El personal solo registra pedidos de su alcance (RN-21).
    */
-  const sucursalQueRecibe = async (sucursalId, usuario) => {
+  const sucursalQueRecibe = async (sucursalId, usuario, { programado = false } = {}) => {
     const sucursal = await sucursales.buscarConRestaurante(sucursalId, alcanceDel(usuario));
     if (!sucursal) throw new ErrorNegocio('Los productos del pedido no son de tu sucursal');
     if (!sucursal.activa || sucursal.restaurante?.estado !== 'activo') {
       throw new ErrorNegocio('Esta sucursal no está recibiendo pedidos por ahora');
     }
-    if (!abiertaEn(sucursal.horario, reloj())) {
+    // Un pedido programado se valida contra el horario de la hora de retiro,
+    // no contra el de ahora; «lo antes posible» exige estar abierta ya.
+    if (!programado && !abiertaEn(sucursal.horario, reloj())) {
       throw new ErrorNegocio('La sucursal está fuera de su horario de atención');
     }
     return sucursal;
@@ -113,7 +125,7 @@ export const crearPedidoService = ({
    * Bloquea los productos, valida y descuenta el stock: dos pedidos
    * simultáneos no pueden vender la misma unidad (RN-06).
    */
-  const reservarStock = async (cantidades, t) => {
+  const reservarStock = async (cantidades, grupos, t) => {
     const filas = await productos.bloquear(cantidades.keys(), t);
     const porId = new Map(filas.map((p) => [p.id, p]));
     const resultado = calcularLineas(cantidades, porId);
@@ -121,7 +133,8 @@ export const crearPedidoService = ({
     for (const { producto_id: id, cantidad } of resultado.lineas) {
       await productos.descontar(porId.get(id), cantidad, t);
     }
-    return { ...resultado, sucursalId };
+    // El stock y el tope van por producto; el detalle, por producto y nota.
+    return { ...lineasConNotas(resultado.lineas, grupos), sucursalId };
   };
 
   /** Devuelve al stock las cantidades de las líneas (RN-04, RN-05). */
@@ -138,13 +151,35 @@ export const crearPedidoService = ({
     listar: (usuario, { clienteId } = {}) => {
       if (esCliente(usuario)) return pedidos.listar({ clienteId: usuario.id, alcance: SIN_FILTRO });
       const alcance = alcanceDe(usuario);
-      if (clienteId === undefined) return pedidos.listar({ alcance });
+      // El personal ve la cola por hora de retiro (o de creación) ascendente.
+      if (clienteId === undefined) return pedidos.listar({ alcance, cola: true });
       const id = Number(clienteId);
       if (!Number.isInteger(id) || id <= 0) throw new ErrorNegocio('cliente_id inválido');
-      return pedidos.listar({ clienteId: id, alcance });
+      return pedidos.listar({ clienteId: id, alcance, cola: true });
     },
 
-    misPedidos: (clienteId) => pedidos.listarDeCliente(clienteId),
+    /**
+     * Con su `calificacion` (estrellas o null) y, mientras no esté listo,
+     * `listo_estimado_en` = max(hora_retiro, creación + tiempo estimado de su sucursal).
+     */
+    misPedidos: async (clienteId) => {
+      const filas = (await pedidos.listarDeCliente(clienteId)).map((fila) =>
+        fila.toJSON ? fila.toJSON() : { ...fila }
+      );
+      const enCola = filas.some((f) => ESTADOS_EN_COLA.includes(f.estado));
+      const estimar = enCola ? await tiempos.estimador() : null;
+      return filas.map(({ calificacion, ...datos }) => ({
+        ...datos,
+        calificacion: calificacion?.estrellas ?? null,
+        listo_estimado_en: ESTADOS_EN_COLA.includes(datos.estado)
+          ? listoEstimadoEn({
+              horaRetiro: datos.hora_retiro,
+              creadoEn: datos.createdAt,
+              tiempoMin: estimar(datos.sucursal_id)
+            }).toISOString()
+          : null
+      }));
+    },
 
     /** Fuera del alcance del personal: 404, como si no existiera (CA-32). */
     obtener: async (id, usuario) => {
@@ -164,11 +199,21 @@ export const crearPedidoService = ({
      */
     crear: async (
       usuario,
-      { modalidad, detalles, cliente_id, empleado_id, empleado_preparacion_id, consentimiento_presencial, mesa_id }
+      {
+        modalidad,
+        detalles,
+        cliente_id,
+        empleado_id,
+        empleado_preparacion_id,
+        consentimiento_presencial,
+        mesa_id,
+        hora_retiro
+      }
     ) => {
       const { pedidoId, sucursalId: sucursalDelPedido } = await transacciones.ejecutar(async (t) => {
         validarModalidad(modalidad);
-        const cantidades = agruparDetalles(detalles);
+        const { cantidades, grupos } = agruparConNotas(detalles);
+        const retiro = validarHoraRetiro(hora_retiro, { modalidad, ahora: ahora() });
 
         const deCliente = esCliente(usuario);
         const conMesa = mesa_id !== undefined && mesa_id !== null && mesa_id !== '';
@@ -178,8 +223,9 @@ export const crearPedidoService = ({
         const cliente = await clienteDelPedido({ usuario, deCliente, clienteId: cliente_id, modalidad }, t);
         if (!cliente) throw new ErrorNegocio('El cliente indicado no existe');
 
-        const { lineas, total, sucursalId } = await reservarStock(cantidades, t);
-        const sucursal = await sucursalQueRecibe(sucursalId, usuario);
+        const { lineas, total, sucursalId } = await reservarStock(cantidades, grupos, t);
+        const sucursal = await sucursalQueRecibe(sucursalId, usuario, { programado: Boolean(retiro) });
+        if (retiro) validarHorarioDeRetiro(sucursal.horario, retiro, aLocal);
         const mesaId = await mesaValida(mesa_id, { deCliente, modalidad, sucursalId }, t);
         // El primer pedido afilia al cliente al restaurante (RN-27); un
         // cliente bloqueado ahí no puede pedir. El consumidor final no se
@@ -216,7 +262,8 @@ export const crearPedidoService = ({
             empleado_id: empleadoId,
             empleado_preparacion_id: preparacionId,
             sucursal_id: sucursalId,
-            mesa_id: mesaId
+            mesa_id: mesaId,
+            hora_retiro: retiro
           },
           t
         );
@@ -275,7 +322,9 @@ export const crearPedidoService = ({
               empleado_preparacion_id !== undefined
                 ? empleado_preparacion_id || null
                 : pedido.empleado_preparacion_id,
-            modalidad: modalidad ?? pedido.modalidad
+            modalidad: modalidad ?? pedido.modalidad,
+            // Una sola vez, la primera que llega a "listo".
+            ...(nuevoEstado === 'listo' && !pedido.listo_en && { listo_en: ahora() })
           },
           t
         );
