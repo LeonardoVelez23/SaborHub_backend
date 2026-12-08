@@ -70,6 +70,7 @@ export const crearPrivacidadService = ({
       carrito: carrito.map((item) => ({
         producto: item.producto?.nombre ?? null,
         cantidad: item.cantidad,
+        nota: item.nota ?? null,
         agregado_en: item.createdAt
       })),
       // Con qué restaurantes compartió sus datos (RF-43).
@@ -96,11 +97,13 @@ export const crearPrivacidadService = ({
         modalidad: p.modalidad,
         estado: p.estado,
         valor_total: p.valor_total,
+        hora_retiro: p.hora_retiro ?? null,
         productos: p.detalles.map((d) => ({
           producto: d.producto?.nombre ?? null,
           cantidad: d.cantidad,
           precio_unitario: d.precio_unitario,
-          subtotal: d.subtotal
+          subtotal: d.subtotal,
+          nota: d.nota ?? null
         })),
         pago: p.pago
       }))

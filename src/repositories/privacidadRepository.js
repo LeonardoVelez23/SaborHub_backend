@@ -22,12 +22,12 @@ export const crearPrivacidadRepository = (m) => ({
   pedidos: (clienteId) =>
     m.Pedido.findAll({
       where: { cliente_id: clienteId },
-      attributes: ['id', 'fecha', 'hora', 'modalidad', 'estado', 'valor_total'],
+      attributes: ['id', 'fecha', 'hora', 'modalidad', 'estado', 'valor_total', 'hora_retiro'],
       include: [
         {
           model: m.DetallePedido,
           as: 'detalles',
-          attributes: ['cantidad', 'precio_unitario', 'subtotal'],
+          attributes: ['cantidad', 'precio_unitario', 'subtotal', 'nota'],
           include: { model: m.Producto, as: 'producto', attributes: ['nombre'] }
         },
         { model: m.Pago, as: 'pago', attributes: ['fecha', 'valor', 'metodo_pago', 'estado'] }

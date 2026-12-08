@@ -49,6 +49,7 @@ import { crearSesionService } from './services/sesionService.js';
 import { crearAuthService } from './services/authService.js';
 import { crearBiometricoService } from './services/biometricoService.js';
 import { crearCarritoService } from './services/carritoService.js';
+import { crearTiempoEstimadoService } from './services/tiempoEstimadoService.js';
 import { sendPasswordResetEmail } from './services/emailService.js';
 import { nivelDeCargo, rolDeCargo } from './utils/roles.js';
 import { emitirToken } from './utils/sesion.js';
@@ -139,6 +140,9 @@ export const afiliacionService = crearAfiliacionService({
   versionLegal: VERSION_LEGAL
 });
 
+/** Tiempo estimado de preparación por sucursal (mediana reciente + cola). */
+export const tiempoEstimadoService = crearTiempoEstimadoService({ pedidos: repositorios.pedidos });
+
 export const pedidoService = crearPedidoService({
   afiliacion: afiliacionService,
   pedidos: repositorios.pedidos,
@@ -153,7 +157,9 @@ export const pedidoService = crearPedidoService({
   avisos,
   politicas,
   transacciones,
-  reloj: () => ahoraLocal()
+  reloj: () => ahoraLocal(),
+  aLocal: (instante) => ahoraLocal(instante),
+  tiempos: tiempoEstimadoService
 });
 
 /** Dashboard (RF-29 a RF-33). */
@@ -280,6 +286,7 @@ export const mesaService = crearMesaService({ mesas: repositorios.mesas, sucursa
 export const sucursalService = crearSucursalService({
   sucursales: repositorios.sucursales,
   calificaciones: repositorios.calificaciones,
+  tiempos: tiempoEstimadoService,
   avisos,
   reloj: () => ahoraLocal()
 });

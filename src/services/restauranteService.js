@@ -3,6 +3,8 @@ import { RegistroDuplicado } from '../errors/RegistroDuplicado.js';
 import { alcanceDe } from './alcance.js';
 import { abiertaEn, validarHorario } from './horario.js';
 import { SIN_AVISOS } from './avisoCatalogoService.js';
+import { SIN_TIEMPOS } from './tiempoEstimadoService.js';
+import { TIEMPO_BASE_MIN } from './tiempoEstimado.js';
 import { ahoraLocal } from '../utils/reloj.js';
 import * as membresia from './membresia.js';
 import { promedioDe } from './calificaciones.js';
@@ -234,7 +236,13 @@ export const RESTAURANTE_AL_CREAR_SUCURSAL = Object.freeze({
   restaurante: (alcance) => alcance.restauranteId
 });
 
-export const crearSucursalService = ({ sucursales, reloj, avisos = SIN_AVISOS, calificaciones = null }) => {
+export const crearSucursalService = ({
+  sucursales,
+  reloj,
+  avisos = SIN_AVISOS,
+  calificaciones = null,
+  tiempos = SIN_TIEMPOS
+}) => {
   const nivel = (usuario) => alcanceDe(usuario).nivel;
 
   /** Resumen de calificaciones por sucursal: Map(sucursal_id → {total, suma}). */
@@ -245,7 +253,7 @@ export const crearSucursalService = ({ sucursales, reloj, avisos = SIN_AVISOS, c
    * Lo que ve el cliente: si atiende ahora, las etiquetas de cocina de su
    * restaurante y su calificación promedio (1 decimal) con el total.
    */
-  const publica = (fila, resumen = new Map()) => {
+  const publica = (fila, resumen = new Map(), estimar = () => TIEMPO_BASE_MIN) => {
     const { restaurante, ...datos } = fila.toJSON ? fila.toJSON() : { ...fila };
     const { total = 0, suma = 0 } = resumen.get(datos.id) ?? {};
     return {
@@ -254,7 +262,8 @@ export const crearSucursalService = ({ sucursales, reloj, avisos = SIN_AVISOS, c
       etiquetas_cocina: restaurante?.etiquetas_cocina ?? [],
       calificacion_promedio: promedioDe(suma, total),
       calificaciones_total: total,
-      abierta: abiertaEn(datos.horario, reloj())
+      abierta: abiertaEn(datos.horario, reloj()),
+      tiempo_estimado_min: estimar(datos.id)
     };
   };
 
@@ -286,14 +295,14 @@ export const crearSucursalService = ({ sucursales, reloj, avisos = SIN_AVISOS, c
 
   return {
     listarPublicas: async () => {
-      const resumen = await resumenes();
-      return (await sucursales.listarPublicas()).map((s) => publica(s, resumen));
+      const [resumen, estimar] = await Promise.all([resumenes(), tiempos.estimador()]);
+      return (await sucursales.listarPublicas()).map((s) => publica(s, resumen, estimar));
     },
 
     obtenerPublica: async (id) => {
       const sucursal = await sucursales.buscarPublica(id);
       if (!sucursal) throw new ErrorNegocio('Sucursal no encontrada', 404);
-      return publica(sucursal, await resumenes());
+      return publica(sucursal, await resumenes(), await tiempos.estimador());
     },
 
     listar: (usuario) => sucursales.listar(alcanceDe(usuario)),

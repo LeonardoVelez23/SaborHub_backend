@@ -141,8 +141,8 @@ describe('Carrito (RF-13)', () => {
     await expect(carrito.reemplazar(1, [{ producto_id: 1, cantidad: 1 }, { producto_id: 1, cantidad: 2 }])).rejects.toThrow('más de una vez');
     await carrito.reemplazar(1, [{ producto_id: 3, cantidad: 2 }, { producto_id: 2, cantidad: 1 }, { producto_id: 1, cantidad: 5 }]);
     expect(insertados).toEqual([
-      { cliente_id: 1, producto_id: 3, cantidad: 2, posicion: 0 },
-      { cliente_id: 1, producto_id: 1, cantidad: 5, posicion: 1 }
+      { cliente_id: 1, producto_id: 3, cantidad: 2, nota: null, posicion: 0 },
+      { cliente_id: 1, producto_id: 1, cantidad: 5, nota: null, posicion: 1 }
     ]);
   });
 });

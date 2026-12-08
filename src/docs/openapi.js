@@ -217,6 +217,7 @@ export const openapi = {
           longitud: { type: ['number', 'null'], description: 'Ubicación del local; null si no se ha registrado.' },
           google_place_id: { type: ['string', 'null'], description: 'Identificador de Google Maps (RN-75); null = la app no muestra enlaces a Google.' },
           abierta: { type: 'boolean', description: 'Si atiende ahora según su horario (RN-22).' },
+          tiempo_estimado_min: { type: 'integer', minimum: 5, maximum: 90, description: 'Minutos estimados de preparación: mediana de sus últimos 20 pedidos listos en 14 días (15 con menos de 3) + 2 por pedido en cola.' },
           etiquetas_cocina: { ...ref('EtiquetasCocina'), description: 'Etiquetas de cocina de su restaurante ([] si no tiene).' },
           calificacion_promedio: { type: ['number', 'null'], minimum: 1, maximum: 5, description: 'Promedio de las estrellas de la sucursal, 1 decimal; null si aún no tiene calificaciones.' },
           calificaciones_total: { type: 'integer', minimum: 0, description: 'Cantidad de calificaciones de la sucursal.' },
@@ -377,6 +378,7 @@ export const openapi = {
           cantidad: { type: 'integer', minimum: 1, maximum: 50 },
           precio_unitario: { type: 'number' },
           subtotal: { type: 'number' },
+          nota: { type: ['string', 'null'], maxLength: 140, description: 'Indicación del cliente para este producto (texto plano).' },
           producto: {
             type: 'object',
             properties: {
@@ -419,6 +421,8 @@ export const openapi = {
           empleado_preparacion_id: { type: ['integer', 'null'] },
           sucursal_id: { type: 'integer', description: 'La de sus productos (RN-20).' },
           mesa_id: { type: ['integer', 'null'], description: 'Mesa de un pedido presencial del personal (RN-39).' },
+          hora_retiro: { type: ['string', 'null'], format: 'date-time', description: 'Hora de retiro programada (solo pedidos en línea); null = lo antes posible.' },
+          listo_en: { type: ['string', 'null'], format: 'date-time', description: 'Cuándo pasó a "listo" (una sola vez).' },
           createdAt: { type: 'string', format: 'date-time' },
           updatedAt: { type: 'string', format: 'date-time' },
           cliente: {
@@ -461,6 +465,8 @@ export const openapi = {
           valor_total: { type: 'number' },
           sucursal_id: { type: 'integer' },
           sucursal: { type: 'object', description: 'id, nombre y restaurante {id, nombre}' },
+          hora_retiro: { type: ['string', 'null'], format: 'date-time', description: 'Hora de retiro programada; null = lo antes posible.' },
+          listo_estimado_en: { type: ['string', 'null'], format: 'date-time', description: 'Solo antes de "listo": max(hora_retiro, creación + tiempo_estimado_min de la sucursal); en otros estados, null.' },
           calificacion: { type: ['integer', 'null'], minimum: 1, maximum: 5, description: 'Estrellas que el cliente dio al pedido; null si no lo ha calificado.' },
           detalles: lista(ref('DetallePedido')),
           pago: {
@@ -489,6 +495,7 @@ export const openapi = {
             properties: {
               producto_id: { type: 'integer' },
               cantidad: { type: 'integer', minimum: 1, maximum: 50 },
+              nota: { type: ['string', 'null'], maxLength: 140 },
               producto: {
                 type: 'object',
                 description: 'Datos vigentes: id, nombre, precio, cantidad_disponible, estado, imagen_codigo, imagen_url'
@@ -1266,8 +1273,8 @@ export const openapi = {
     '/pedidos': {
       get: {
         tags: ['Pedidos'],
-        summary: 'Pedidos, del más reciente al más antiguo (RF-16)',
-        description: 'Un cliente recibe solo los suyos. El personal, los de su alcance (RN-21), y puede filtrar por cliente.',
+        summary: 'Pedidos (RF-16)',
+        description: 'Un cliente recibe solo los suyos, del más reciente al más antiguo. El personal, los de su alcance (RN-21), ordenados como cola: por hora de retiro (o de creación si no tiene) ascendente; puede filtrar por cliente.',
         ...protegido([...GRUPO.CLIENTE, ...GRUPO.PERSONAL]),
         parameters: [{ name: 'cliente_id', in: 'query', schema: { type: 'integer', minimum: 1 } }],
         responses: { ...ok('Lista', lista(ref('Pedido'))), ...E400, ...E401, ...E403 }
@@ -1296,8 +1303,17 @@ export const openapi = {
             detalles: lista({
               type: 'object',
               required: ['producto_id', 'cantidad'],
-              properties: { producto_id: { type: 'integer' }, cantidad: { type: 'integer', minimum: 1 } }
+              properties: {
+                producto_id: { type: 'integer' },
+                cantidad: { type: 'integer', minimum: 1 },
+                nota: { type: ['string', 'null'], maxLength: 140, description: 'Opcional; se recorta, vacía = null, más de 140 caracteres = 400. Líneas del mismo producto se agrupan solo con la misma nota.' }
+              }
             }),
+            hora_retiro: {
+              type: ['string', 'null'],
+              format: 'date-time',
+              description: 'Opcional, ISO 8601 con zona. Solo pedidos en línea (en presencial: null se ignora, con valor 400). Entre 15 minutos y 24 horas desde ahora y dentro de un tramo abierto de la sucursal; una sucursal cerrada ahora acepta pedidos programados para cuando abra. Sin ella: lo antes posible (exige sucursal abierta).'
+            },
             cliente_id: {
               type: 'integer',
               description: 'Solo personal. Obligatorio en pedidos en línea; sin él, un pedido presencial es del consumidor final.'
@@ -1695,7 +1711,11 @@ export const openapi = {
             items: lista({
               type: 'object',
               required: ['producto_id', 'cantidad'],
-              properties: { producto_id: { type: 'integer', minimum: 1 }, cantidad: { type: 'integer', minimum: 1, maximum: 50 } }
+              properties: {
+                producto_id: { type: 'integer', minimum: 1 },
+                cantidad: { type: 'integer', minimum: 1, maximum: 50 },
+                nota: { type: ['string', 'null'], maxLength: 140, description: 'Una nota por producto (el carrito guarda un renglón por producto).' }
+              }
             })
           }
         }),
