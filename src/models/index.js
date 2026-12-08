@@ -16,6 +16,7 @@ import Restaurante from './Restaurante.js';
 import Sucursal from './Sucursal.js';
 import ClienteRestaurante from './ClienteRestaurante.js';
 import Mesa from './Mesa.js';
+import CalificacionPedido from './CalificacionPedido.js';
 
 // --- Asociaciones ---
 
@@ -38,6 +39,10 @@ Sucursal.hasMany(Mesa, { foreignKey: 'sucursal_id', as: 'mesas' });
 Mesa.belongsTo(Sucursal, { foreignKey: 'sucursal_id', as: 'sucursal' });
 Mesa.hasMany(Pedido, { foreignKey: 'mesa_id', as: 'pedidos' });
 Pedido.belongsTo(Mesa, { foreignKey: 'mesa_id', as: 'mesa' });
+
+// Pedido <-> CalificacionPedido (una por pedido entregado)
+Pedido.hasOne(CalificacionPedido, { foreignKey: 'pedido_id', as: 'calificacion', onDelete: 'CASCADE' });
+CalificacionPedido.belongsTo(Pedido, { foreignKey: 'pedido_id', as: 'pedido' });
 
 // Categoria <-> Producto (Uno a Muchos)
 Categoria.hasMany(Producto, { foreignKey: 'categoria_id', as: 'productos' });
@@ -152,5 +157,6 @@ export {
   Restaurante,
   Sucursal,
   ClienteRestaurante,
-  Mesa
+  Mesa,
+  CalificacionPedido
 };

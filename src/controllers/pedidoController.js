@@ -1,4 +1,4 @@
-import { pedidoService } from '../dependencias.js';
+import { pedidoService, calificacionService } from '../dependencias.js';
 
 /**
  * Pedidos: solo HTTP. Las reglas y transacciones están en
@@ -20,6 +20,16 @@ export const getMisPedidos = async (req, res, next) => {
   try {
     const data = await pedidoService.misPedidos(req.user.id);
     res.status(200).json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** El cliente califica un pedido entregado suyo. */
+export const calificarPedido = async (req, res, next) => {
+  try {
+    const data = await calificacionService.calificar(req.params.id, req.user, req.body ?? {});
+    res.status(201).json({ success: true, message: 'Calificación registrada', data });
   } catch (error) {
     next(error);
   }

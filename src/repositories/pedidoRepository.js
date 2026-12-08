@@ -84,6 +84,7 @@ export const crearPedidoRepository = (m) => {
             include: { model: m.Producto, as: 'producto', attributes: ATRIBUTOS_PRODUCTO }
           },
           { model: m.Pago, as: 'pago', attributes: ATRIBUTOS_PAGO },
+          { model: m.CalificacionPedido, as: 'calificacion', attributes: ['estrellas'], required: false },
           sucursalConRestaurante()
         ],
         order: [['id', 'DESC']]

@@ -12,6 +12,7 @@ export const crearPrivacidadService = ({
   afiliaciones,
   dispositivos,
   identidades,
+  calificaciones,
   contrasenias,
   transacciones,
   confirmarSinContrasenia,
@@ -29,6 +30,7 @@ export const crearPrivacidadService = ({
     const restaurantes = await afiliaciones.delCliente(cliente.id);
     const telefonos = await dispositivos.delCliente(cliente.id);
     const proveedores = (await identidades?.delCliente(cliente.id)) ?? [];
+    const estrellas = (await calificaciones?.delCliente(cliente.id)) ?? [];
 
     return {
       generado_en: ahora().toISOString(),
@@ -77,6 +79,12 @@ export const crearPrivacidadService = ({
         origen: a.origen,
         version_legal: a.legal_version,
         afiliado_en: a.afiliado_en
+      })),
+      // Estrellas que dio a pedidos entregados.
+      calificaciones: estrellas.map((c) => ({
+        pedido_id: c.pedido_id,
+        estrellas: c.estrellas,
+        calificado_en: c.createdAt
       })),
       aceptacion_legal: cliente.legal_version
         ? { version: cliente.legal_version, aceptado_en: cliente.legal_aceptado_en }
@@ -135,6 +143,8 @@ export const crearPrivacidadService = ({
       await dispositivos.eliminarDelCliente(cliente.id, t);
       // Un ingreso posterior con el mismo Google o Apple empieza de cero (RN-34).
       await identidades?.eliminarDelCliente(cliente.id, t);
+      // Las estrellas se conservan para el promedio de la sucursal, sin vínculo con el cliente.
+      await calificaciones?.anonimizarDelCliente(cliente.id, t);
       await clientes.actualizar(
         cliente,
         {

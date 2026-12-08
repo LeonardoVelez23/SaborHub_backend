@@ -144,7 +144,12 @@ export const crearPedidoService = ({
       return pedidos.listar({ clienteId: id, alcance });
     },
 
-    misPedidos: (clienteId) => pedidos.listarDeCliente(clienteId),
+    /** Con su `calificacion` (estrellas o null). */
+    misPedidos: async (clienteId) =>
+      (await pedidos.listarDeCliente(clienteId)).map((fila) => {
+        const { calificacion, ...datos } = fila.toJSON ? fila.toJSON() : { ...fila };
+        return { ...datos, calificacion: calificacion?.estrellas ?? null };
+      }),
 
     /** Fuera del alcance del personal: 404, como si no existiera (CA-32). */
     obtener: async (id, usuario) => {
