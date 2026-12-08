@@ -137,6 +137,19 @@ export const crearPedidoRepository = (m) => {
 
     crear: (datos, t) => m.Pedido.create(datos, { transaction: t }),
 
+    /** Códigos de retiro de los pedidos activos (ni entregados ni cancelados) de la sucursal. */
+    codigosActivos: async (sucursalId, t) =>
+      new Set(
+        (
+          await m.Pedido.findAll({
+            where: { sucursal_id: sucursalId, codigo_retiro: { [Op.ne]: null }, estado: { [Op.notIn]: ['entregado', 'cancelado'] } },
+            attributes: ['codigo_retiro'],
+            raw: true,
+            transaction: t
+          })
+        ).map((fila) => fila.codigo_retiro)
+      ),
+
     actualizar: (pedido, datos, t) => pedido.update(datos, { transaction: t }),
 
     eliminar: async (pedido, t) => {

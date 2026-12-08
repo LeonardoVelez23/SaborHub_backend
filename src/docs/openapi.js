@@ -198,6 +198,8 @@ export const openapi = {
           activa: { type: 'boolean' },
           payphone_store_id: { type: ['string', 'null'] },
           google_place_id: { type: ['string', 'null'], pattern: '^[A-Za-z0-9_-]{10,255}$', description: 'RN-75: identificador de Google Maps (RF-88). Opcional; null o vacío lo borra; se recortan espacios. Solo admin_restaurante y superadmin (403 al admin de sucursal); 400 si no cumple.' },
+          pausada_hasta: { type: ['string', 'null'], format: 'date-time', description: 'Pausa de pedidos en línea vigente hasta esa hora (RF-100); null si no hay o ya venció.' },
+          motivo_pausa: { type: ['string', 'null'], maxLength: 80, description: 'Motivo de la pausa vigente; null sin pausa.' },
           latitud: { type: ['number', 'null'], description: 'Ubicación del local (grados decimales); null si no se ha registrado.' },
           longitud: { type: ['number', 'null'], description: 'Ubicación del local; null si no se ha registrado.' },
           restaurante: { type: 'object', properties: { id: { type: 'integer' }, nombre: { type: 'string' }, estado: { type: 'string' } } }
@@ -216,6 +218,8 @@ export const openapi = {
           latitud: { type: ['number', 'null'], description: 'Grados decimales; null si no se ha registrado. Con ella la app elige la sucursal más cercana (la ubicación del usuario no se envía).' },
           longitud: { type: ['number', 'null'], description: 'Ubicación del local; null si no se ha registrado.' },
           google_place_id: { type: ['string', 'null'], description: 'Identificador de Google Maps (RN-75); null = la app no muestra enlaces a Google.' },
+          pausada_hasta: { type: ['string', 'null'], format: 'date-time', description: 'Pausa de pedidos en línea vigente hasta esa hora (RF-100); null si no hay o ya venció.' },
+          motivo_pausa: { type: ['string', 'null'], maxLength: 80, description: 'Motivo de la pausa vigente; null sin pausa.' },
           abierta: { type: 'boolean', description: 'Si atiende ahora según su horario (RN-22).' },
           tiempo_estimado_min: { type: 'integer', minimum: 5, maximum: 90, description: 'Minutos estimados de preparación: mediana de sus últimos 20 pedidos listos en 14 días (15 con menos de 3) + 2 por pedido en cola.' },
           etiquetas_cocina: { ...ref('EtiquetasCocina'), description: 'Etiquetas de cocina de su restaurante ([] si no tiene).' },
@@ -423,6 +427,9 @@ export const openapi = {
           mesa_id: { type: ['integer', 'null'], description: 'Mesa de un pedido presencial del personal (RN-39).' },
           hora_retiro: { type: ['string', 'null'], format: 'date-time', description: 'Hora de retiro programada (solo pedidos en línea); null = lo antes posible.' },
           listo_en: { type: ['string', 'null'], format: 'date-time', description: 'Cuándo pasó a "listo" (una sola vez).' },
+          codigo_retiro: { type: ['string', 'null'], pattern: '^\\d{4}$', description: 'RF-98: código de 4 dígitos de un pedido en línea. Solo lo recibe el cliente dueño del pedido (en la respuesta de crear y en GET /pedidos/{id}); al personal se le omite el campo. null en presenciales y pedidos anteriores.' },
+          requiere_codigo: { type: 'boolean', description: 'Solo para el personal: true si el pedido es en línea y tiene código de retiro (hay que pedírselo al cliente al entregar). No revela el código.' },
+          codigo_bloqueado: { type: 'boolean', description: 'Solo para el personal: true si el pedido agotó los 5 intentos del código; solo un admin puede entregarlo con `entrega_sin_codigo`.' },
           createdAt: { type: 'string', format: 'date-time' },
           updatedAt: { type: 'string', format: 'date-time' },
           cliente: {
@@ -466,6 +473,7 @@ export const openapi = {
           sucursal_id: { type: 'integer' },
           sucursal: { type: 'object', description: 'id, nombre y restaurante {id, nombre}' },
           hora_retiro: { type: ['string', 'null'], format: 'date-time', description: 'Hora de retiro programada; null = lo antes posible.' },
+          codigo_retiro: { type: ['string', 'null'], pattern: '^\\d{4}$', description: 'RF-98: código que el cliente da al recibir un pedido en línea; null en pedidos anteriores.' },
           listo_estimado_en: { type: ['string', 'null'], format: 'date-time', description: 'Solo antes de "listo": max(hora_retiro, creación + tiempo_estimado_min de la sucursal); en otros estados, null.' },
           calificacion: { type: ['integer', 'null'], minimum: 1, maximum: 5, description: 'Estrellas que el cliente dio al pedido; null si no lo ha calificado.' },
           detalles: lista(ref('DetallePedido')),
@@ -907,6 +915,54 @@ export const openapi = {
       }
     },
 
+    '/sucursales/{id}/pausa': {
+      parameters: [idParam()],
+      put: {
+        tags: ['Restaurantes'],
+        summary: 'Pausar los pedidos en línea de la sucursal (RF-100)',
+        description: 'Pausa hasta ahora + `minutos` (10, 20, 30 o 60); `{"minutos": null}` reanuda. Admin (según su alcance), cajero y cocinero de la sucursal; mesero 403; fuera del alcance 404. El cliente recibe 409 `sucursal_pausada` al pedir en línea.',
+        'x-reglas': ['RN-21', 'RN-22'],
+        ...protegido(GRUPO.OPERACION),
+        ...cuerpo({
+          type: 'object',
+          required: ['minutos'],
+          properties: {
+            minutos: { enum: [10, 20, 30, 60, null] },
+            motivo: { type: ['string', 'null'], maxLength: 80, description: 'Opcional; texto plano.' }
+          }
+        }),
+        responses: {
+          ...ok('Estado de la pausa', {
+            type: 'object',
+            properties: {
+              id: { type: 'integer' },
+              pausada_hasta: { type: ['string', 'null'], format: 'date-time' },
+              motivo_pausa: { type: ['string', 'null'] }
+            }
+          }),
+          ...E400,
+          ...E401,
+          ...E403,
+          ...E404
+        }
+      },
+      delete: {
+        tags: ['Restaurantes'],
+        summary: 'Reanudar los pedidos en línea de la sucursal (RF-100)',
+        'x-reglas': ['RN-21'],
+        ...protegido(GRUPO.OPERACION),
+        responses: {
+          ...ok('Sin pausa', {
+            type: 'object',
+            properties: { id: { type: 'integer' }, pausada_hasta: { type: 'null' }, motivo_pausa: { type: 'null' } }
+          }),
+          ...E401,
+          ...E403,
+          ...E404
+        }
+      }
+    },
+
     // ------------------------------------------------------------ Catálogo
     '/categorias': {
       get: {
@@ -984,6 +1040,22 @@ export const openapi = {
         summary: 'Eliminar producto (falla si está en pedidos)',
         ...protegido(GRUPO.ADMIN),
         responses: { ...ok('Eliminado', undefined), ...E400, ...E401, ...E403, ...E404 }
+      }
+    },
+    '/productos/{id}/estado': {
+      parameters: [idParam()],
+      patch: {
+        tags: ['Catálogo'],
+        summary: 'Agotar o volver a habilitar un producto desde la operación (RF-99)',
+        description: 'Admin (según su alcance), cajero y cocinero de la sucursal del producto; mesero 403; fuera del alcance 404. Dispara el aviso de catálogo de la sucursal.',
+        'x-reglas': ['RN-21'],
+        ...protegido(GRUPO.OPERACION),
+        ...cuerpo({
+          type: 'object',
+          required: ['estado'],
+          properties: { estado: { enum: ['disponible', 'no disponible'] } }
+        }),
+        responses: { ...ok('Producto actualizado', ref('Producto')), ...E400, ...E401, ...E403, ...E404 }
       }
     },
     '/productos/{id}/imagen': {
@@ -1291,7 +1363,9 @@ export const openapi = {
           'El pedido es de la sucursal de sus productos; todos deben ser de la misma sucursal (400 si no).',
           'La sucursal debe estar activa y su restaurante activo (400 "Esta sucursal no está recibiendo pedidos por ahora") y dentro de su horario (400 "La sucursal está fuera de su horario de atención"); el personal solo registra pedidos de su alcance.',
           'Si el cliente no está afiliado al restaurante de la sucursal (o se retiró), el pedido lo afilia en la misma transacción (RN-27, `origen` pedido; con `consentimiento_presencial: true` del personal, presencial).',
-          'Cliente bloqueado en ese restaurante: 403.'
+          'Cliente bloqueado en ese restaurante: 403.',
+          'Un pedido en línea recibe un `codigo_retiro` de 4 dígitos distinto de los pedidos activos de la sucursal; lo ve el cliente, no el personal.',
+          'Si la sucursal tiene una pausa vigente (RF-100), el cliente recibe 409 con `codigo: "sucursal_pausada"` y «<Sucursal> no recibe pedidos hasta las HH:MM» (hora local); se acepta un pedido programado con hora_retiro posterior al fin de la pausa y los presenciales del personal no se bloquean.'
         ].join(' '),
         'x-reglas': ['RN-06', 'RN-07', 'RN-08', 'RN-19', 'RN-20', 'RN-21', 'RN-22', 'RN-27', 'RN-38', 'RN-39'],
         ...protegido([...GRUPO.CLIENTE, ...GRUPO.ATENCION]),
@@ -1328,7 +1402,8 @@ export const openapi = {
           ...ok('Creado', ref('Pedido'), '201'),
           ...error('400', 'Ej.: "Stock insuficiente para \\"X\\". Disponible: 3", "Cantidad máxima por producto: 50 (producto id N)", "El producto \\"X\\" no está disponible"'),
           ...E401,
-          ...E403
+          ...E403,
+          ...error('409', 'La sucursal pausó los pedidos en línea (`codigo: "sucursal_pausada"`)')
         }
       }
     },
@@ -1408,7 +1483,8 @@ export const openapi = {
           'en preparación → listo | cancelado; listo → entregado | cancelado; entregado y cancelado son finales.',
           'Desde confirmado en adelante exige empleado_id. El cocinero no cancela (403).',
           'El mesero solo envía `{estado: "entregado"}` para un pedido listo de su sucursal; cualquier otro cambio, 403 (RN-40). Un pedido con mesa no pasa a "en línea".',
-          'Cancelar devuelve el stock y pasa el pago pendiente a rechazado y el aprobado a reembolsado.'
+          'Cancelar devuelve el stock y pasa el pago pendiente a rechazado y el aprobado a reembolsado.',
+          'Entregar un pedido en línea con código (RF-98) exige `codigo_retiro` (el del cliente): falta → 400 «Pide al cliente su código de retiro»; erróneo → 400 «El código de retiro no coincide» y cuenta un intento; tras 5 intentos fallidos, 429. Los presenciales y los pedidos anteriores sin código no lo piden.'
         ].join(' '),
         'x-reglas': ['RN-01', 'RN-02', 'RN-03', 'RN-04', 'RN-40'],
         ...protegido(GRUPO.PERSONAL),
@@ -1418,10 +1494,12 @@ export const openapi = {
             estado: ref('EstadoPedido'),
             empleado_id: { type: ['integer', 'null'] },
             empleado_preparacion_id: { type: ['integer', 'null'] },
-            modalidad: ref('Modalidad')
+            modalidad: ref('Modalidad'),
+            codigo_retiro: { type: 'string', pattern: '^\\d{4}$', description: 'Solo al pasar a entregado un pedido en línea con código.' },
+            entrega_sin_codigo: { type: 'boolean', description: 'Salida del bloqueo de 5 intentos: con `estado: "entregado"`, un admin (dentro de su alcance) entrega el pedido sin código. Otro rol: 403; pedido no bloqueado o sin estado entregado: 400. Queda como responsable el empleado_id enviado.' }
           }
         }),
-        responses: { ...ok('Actualizado', ref('Pedido')), ...E400, ...E401, ...E403, ...E404 }
+        responses: { ...ok('Actualizado', ref('Pedido')), ...E400, ...E401, ...E403, ...E404, ...error('429', 'Cinco intentos fallidos de código de retiro') }
       },
       delete: {
         tags: ['Pedidos'],

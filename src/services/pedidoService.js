@@ -5,6 +5,8 @@ import { SIN_NOTIFICACIONES } from './notificacionService.js';
 import { SIN_AVISOS } from './avisoCatalogoService.js';
 import { SIN_FILTRO, alcanceDe, sucursalDeProductos } from './alcance.js';
 import { abiertaEn } from './horario.js';
+import { pausaBloqueaPedido, pausaVigente, mensajeDePausa } from './pausa.js';
+import { evaluarCodigoDeEntrega, evaluarEntregaSinCodigo, generarCodigoRetiro, presentarPedido } from './codigoRetiro.js';
 import { validarHoraRetiro, validarHorarioDeRetiro } from './horaRetiro.js';
 import { SIN_TIEMPOS } from './tiempoEstimadoService.js';
 import { listoEstimadoEn } from './tiempoEstimado.js';
@@ -45,6 +47,7 @@ export const crearPedidoService = ({
   reloj,
   ahora = () => new Date(),
   aLocal = null,
+  generarNumero = undefined,
   tiempos = SIN_TIEMPOS,
   notificaciones = SIN_NOTIFICACIONES,
   avisos = SIN_AVISOS,
@@ -67,7 +70,7 @@ export const crearPedidoService = ({
    * La sucursal recibe pedidos: activa, con su restaurante activo y dentro de su horario (RN-22).
    * El personal solo registra pedidos de su alcance (RN-21).
    */
-  const sucursalQueRecibe = async (sucursalId, usuario, { programado = false } = {}) => {
+  const sucursalQueRecibe = async (sucursalId, usuario, { programado = false, modalidad, retiro = null } = {}) => {
     const sucursal = await sucursales.buscarConRestaurante(sucursalId, alcanceDel(usuario));
     if (!sucursal) throw new ErrorNegocio('Los productos del pedido no son de tu sucursal');
     if (!sucursal.activa || sucursal.restaurante?.estado !== 'activo') {
@@ -77,6 +80,20 @@ export const crearPedidoService = ({
     // no contra el de ahora; «lo antes posible» exige estar abierta ya.
     if (!programado && !abiertaEn(sucursal.horario, reloj())) {
       throw new ErrorNegocio('La sucursal está fuera de su horario de atención');
+    }
+    // Pausa del local (RF-100): solo frena los pedidos en línea del cliente;
+    // los presenciales del personal siguen. Uno programado para después de
+    // la pausa se acepta.
+    if (
+      esCliente(usuario) &&
+      modalidad === 'en línea' &&
+      pausaBloqueaPedido(sucursal.pausada_hasta, ahora(), retiro)
+    ) {
+      throw new ErrorNegocio(
+        mensajeDePausa(sucursal.nombre, pausaVigente(sucursal.pausada_hasta, ahora()), aLocal),
+        409,
+        { codigo: 'sucursal_pausada' }
+      );
     }
     return sucursal;
   };
@@ -146,16 +163,20 @@ export const crearPedidoService = ({
     }
   };
 
+  /** Sin los intentos; el código solo lo ve el cliente (RF-98). */
+  const presentar = (pedido, usuario) => presentarPedido(pedido, { paraCliente: esCliente(usuario) });
+
   return {
     /** El cliente ve solo los suyos; el personal, los de su alcance (puede filtrar por cliente). */
-    listar: (usuario, { clienteId } = {}) => {
-      if (esCliente(usuario)) return pedidos.listar({ clienteId: usuario.id, alcance: SIN_FILTRO });
+    listar: async (usuario, { clienteId } = {}) => {
+      const presentarTodos = (filas) => filas.map((fila) => presentar(fila, usuario));
+      if (esCliente(usuario)) return presentarTodos(await pedidos.listar({ clienteId: usuario.id, alcance: SIN_FILTRO }));
       const alcance = alcanceDe(usuario);
       // El personal ve la cola por hora de retiro (o de creación) ascendente.
-      if (clienteId === undefined) return pedidos.listar({ alcance, cola: true });
+      if (clienteId === undefined) return presentarTodos(await pedidos.listar({ alcance, cola: true }));
       const id = Number(clienteId);
       if (!Number.isInteger(id) || id <= 0) throw new ErrorNegocio('cliente_id inválido');
-      return pedidos.listar({ clienteId: id, alcance, cola: true });
+      return presentarTodos(await pedidos.listar({ clienteId: id, alcance, cola: true }));
     },
 
     /**
@@ -168,7 +189,7 @@ export const crearPedidoService = ({
       );
       const enCola = filas.some((f) => ESTADOS_EN_COLA.includes(f.estado));
       const estimar = enCola ? await tiempos.estimador() : null;
-      return filas.map(({ calificacion, ...datos }) => ({
+      return filas.map(({ calificacion, intentos_codigo: _intentos, ...datos }) => ({
         ...datos,
         calificacion: calificacion?.estrellas ?? null,
         listo_estimado_en: ESTADOS_EN_COLA.includes(datos.estado)
@@ -188,7 +209,7 @@ export const crearPedidoService = ({
       if (esCliente(usuario) && pedido.cliente_id !== usuario.id) {
         throw new ErrorNegocio('No tiene permisos para ver este pedido', 403);
       }
-      return pedido;
+      return presentar(pedido, usuario);
     },
 
     /**
@@ -224,7 +245,11 @@ export const crearPedidoService = ({
         if (!cliente) throw new ErrorNegocio('El cliente indicado no existe');
 
         const { lineas, total, sucursalId } = await reservarStock(cantidades, grupos, t);
-        const sucursal = await sucursalQueRecibe(sucursalId, usuario, { programado: Boolean(retiro) });
+        const sucursal = await sucursalQueRecibe(sucursalId, usuario, {
+          programado: Boolean(retiro),
+          modalidad,
+          retiro
+        });
         if (retiro) validarHorarioDeRetiro(sucursal.horario, retiro, aLocal);
         const mesaId = await mesaValida(mesa_id, { deCliente, modalidad, sucursalId }, t);
         // El primer pedido afilia al cliente al restaurante (RN-27); un
@@ -250,6 +275,14 @@ export const crearPedidoService = ({
           : await empleadoValido(empleado_preparacion_id, 'empleado_preparacion_id', sucursalId, t);
 
         const { fecha, hora } = reloj();
+        // Pedido en línea: código de retiro distinto de los activos de la sucursal (RF-98).
+        const codigoRetiro =
+          modalidad === 'en línea'
+            ? generarCodigoRetiro({
+                ocupados: await pedidos.codigosActivos(sucursalId, t),
+                ...(generarNumero && { generar: generarNumero })
+              })
+            : null;
 
         const pedido = await pedidos.crear(
           {
@@ -263,7 +296,8 @@ export const crearPedidoService = ({
             empleado_preparacion_id: preparacionId,
             sucursal_id: sucursalId,
             mesa_id: mesaId,
-            hora_retiro: retiro
+            hora_retiro: retiro,
+            codigo_retiro: codigoRetiro
           },
           t
         );
@@ -273,7 +307,7 @@ export const crearPedidoService = ({
       });
       // Ya confirmado: el stock bajó, el menú de la sucursal cambió.
       avisos.sucursal(sucursalDelPedido);
-      return pedidos.buscarCompleto(pedidoId, SIN_FILTRO);
+      return presentar(await pedidos.buscarCompleto(pedidoId, SIN_FILTRO), usuario);
     },
 
     /**
@@ -281,7 +315,7 @@ export const crearPedidoService = ({
      * (RN-01 a RN-04). El pedido se bloquea: dos cancelaciones simultáneas
      * no devuelven el stock dos veces.
      */
-    actualizar: async (id, usuario, { estado, empleado_id, empleado_preparacion_id, modalidad }) => {
+    actualizar: async (id, usuario, { estado, empleado_id, empleado_preparacion_id, modalidad, codigo_retiro, entrega_sin_codigo }) => {
       const cambio = await transacciones.ejecutar(async (t) => {
         const pedido = await pedidos.bloquear(id, t, alcanceDe(usuario));
         if (!pedido) throw new ErrorNegocio('Pedido no encontrado', 404);
@@ -291,6 +325,38 @@ export const crearPedidoService = ({
 
         const estadoAnterior = pedido.estado;
         if (estado) validarTransicion(pedido.estado, estado, usuario.rol?.toLowerCase());
+
+        // Entregar un pedido en línea exige el código que tiene el cliente (RF-98).
+        // Un código erróneo cuenta como intento y se guarda aunque se rechace
+        // la entrega: el error se lanza ya confirmada la transacción.
+        if (entrega_sin_codigo !== undefined && typeof entrega_sin_codigo !== 'boolean') {
+          throw new ErrorNegocio('entrega_sin_codigo debe ser true o false');
+        }
+        if (entrega_sin_codigo && estado !== 'entregado') {
+          throw new ErrorNegocio('entrega_sin_codigo solo aplica al pasar el pedido a entregado');
+        }
+        // Salida del bloqueo: un admin entrega sin código el pedido que agotó los intentos.
+        const sinCodigo = entrega_sin_codigo === true;
+        if (sinCodigo) {
+          const permiso = evaluarEntregaSinCodigo(pedido, { esAdmin: usuario.rol === ROL.ADMIN });
+          if (permiso === 'sin_permiso') {
+            throw new ErrorNegocio('Solo un administrador puede entregar sin código de retiro', 403);
+          }
+          if (permiso === 'no_bloqueado') {
+            throw new ErrorNegocio('entrega_sin_codigo solo se permite si el pedido agotó los intentos del código');
+          }
+        }
+        if (!sinCodigo && estado === 'entregado' && (modalidad ?? pedido.modalidad) === 'en línea') {
+          const veredicto = evaluarCodigoDeEntrega(pedido, codigo_retiro);
+          if (veredicto === 'bloqueado') {
+            throw new ErrorNegocio('Demasiados intentos; verifica el pedido con el cliente', 429);
+          }
+          if (veredicto === 'falta') throw new ErrorNegocio('Pide al cliente su código de retiro');
+          if (veredicto === 'incorrecto') {
+            await pedidos.actualizar(pedido, { intentos_codigo: (pedido.intentos_codigo ?? 0) + 1 }, t);
+            return { rechazo: new ErrorNegocio('El código de retiro no coincide') };
+          }
+        }
 
         const nuevoEstado = estado ?? pedido.estado;
         const nuevoEmpleado = empleado_id !== undefined ? empleado_id : pedido.empleado_id;
@@ -336,13 +402,14 @@ export const crearPedidoService = ({
           sucursalId: pedido.sucursal_id
         };
       });
+      if (cambio.rechazo) throw cambio.rechazo;
       if (cambio.stockDevuelto) avisos.sucursal(cambio.sucursalId);
       // Después del commit y sin esperar a Firebase (RN-29). El cliente no
       // cambia el estado de sus pedidos, así que siempre lo hizo el personal.
       if (cambio.cambioDeEstado) {
         void notificaciones.pedidoActualizado({ clienteId: cambio.clienteId, pedidoId: Number(id), estado: cambio.estado });
       }
-      return pedidos.buscarCompleto(id, SIN_FILTRO);
+      return presentar(await pedidos.buscarCompleto(id, SIN_FILTRO), usuario);
     },
 
     /** Solo solicitados o cancelados y sin pago; devuelve el stock (RN-05). */

@@ -8,6 +8,7 @@ import { TIEMPO_BASE_MIN } from './tiempoEstimado.js';
 import { ahoraLocal } from '../utils/reloj.js';
 import * as membresia from './membresia.js';
 import { promedioDe } from './calificaciones.js';
+import { estadoDePausa, pausaDe } from './pausa.js';
 import { CLAVES_COCINA, MAX_ETIQUETAS_COCINA } from '../utils/cocinas.js';
 
 /** Texto obligatorio recortado, con largo máximo. */
@@ -239,6 +240,7 @@ export const RESTAURANTE_AL_CREAR_SUCURSAL = Object.freeze({
 export const crearSucursalService = ({
   sucursales,
   reloj,
+  ahora = () => new Date(),
   avisos = SIN_AVISOS,
   calificaciones = null,
   tiempos = SIN_TIEMPOS
@@ -258,6 +260,7 @@ export const crearSucursalService = ({
     const { total = 0, suma = 0 } = resumen.get(datos.id) ?? {};
     return {
       ...datos,
+      ...estadoDePausa(datos, ahora()),
       restaurante: restaurante && { id: restaurante.id, nombre: restaurante.nombre },
       etiquetas_cocina: restaurante?.etiquetas_cocina ?? [],
       calificacion_promedio: promedioDe(suma, total),
@@ -293,6 +296,14 @@ export const crearSucursalService = ({
     });
   };
 
+  const pausar = async (id, usuario, entrada = {}) => {
+    const sucursal = await sucursales.buscar(id, alcanceDe(usuario));
+    if (!sucursal) throw new ErrorNegocio('Sucursal no encontrada', 404);
+    await sucursales.actualizar(sucursal, pausaDe(entrada, ahora()));
+    avisos.sucursal(sucursal.id);
+    return { id: sucursal.id, ...estadoDePausa(sucursal, ahora()) };
+  };
+
   return {
     listarPublicas: async () => {
       const [resumen, estimar] = await Promise.all([resumenes(), tiempos.estimador()]);
@@ -305,7 +316,18 @@ export const crearSucursalService = ({
       return publica(sucursal, await resumenes(), await tiempos.estimador());
     },
 
-    listar: (usuario) => sucursales.listar(alcanceDe(usuario)),
+    listar: async (usuario) =>
+      (await sucursales.listar(alcanceDe(usuario))).map((fila) => ({
+        ...(fila.toJSON ? fila.toJSON() : fila),
+        ...estadoDePausa(fila, ahora())
+      })),
+
+    /**
+     * Pausa los pedidos en línea (RF-100): `minutos` 10, 20, 30 o 60 con un
+     * `motivo` opcional; `minutos: null` reanuda. Fuera del alcance: 404.
+     */
+    pausar,
+    reanudar: (id, usuario) => pausar(id, usuario, { minutos: null }),
 
     crear: async (usuario, entrada) => {
       const alcance = alcanceDe(usuario);
