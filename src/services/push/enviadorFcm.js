@@ -3,7 +3,7 @@
  * `firebase-admin`). Contrato del enviador que usa notificacionService:
  *
  * - `configurado()`: true si hay credenciales.
- * - `enviar({ tokens, titulo, cuerpo, datos })` → `{ enviados, invalidos }`,
+ * - `enviar({ tokens, titulo, cuerpo, datos, canal? })` → `{ enviados, invalidos }`,
  *   donde `invalidos` son los tokens que FCM declara no registrados o mal
  *   formados (hay que borrarlos). Lanza si el envío entero falla.
  *
@@ -12,6 +12,9 @@
  * (`firebase/admin.js`) o, si no, la crea desde `cuentaServicio`.
  */
 import { crearFirebaseAdmin, leerCuentaServicio } from '../firebase/admin.js';
+
+/** Canal Android por defecto (avisos al cliente). */
+export const CANAL_PEDIDOS = 'pedidos';
 
 /** Errores de FCM que significan que el token ya no sirve (RN-29). */
 export const ERRORES_TOKEN_INVALIDO = [
@@ -36,13 +39,13 @@ export const crearEnviadorFcm = ({ firebase, cuentaServicio, registro = console 
   return {
     configurado: () => admin.configurado(),
 
-    enviar: async ({ tokens, titulo, cuerpo, datos }) => {
+    enviar: async ({ tokens, titulo, cuerpo, datos, canal = CANAL_PEDIDOS }) => {
       if (!admin.configurado()) return { enviados: 0, invalidos: [] };
       const respuesta = await (await obtenerMensajeria()).sendEachForMulticast({
         tokens,
         notification: { title: titulo, body: cuerpo },
         data: datos,
-        android: { priority: 'high', notification: { channelId: 'pedidos' } },
+        android: { priority: 'high', notification: { channelId: canal } },
         apns: { headers: { 'apns-priority': '10' } }
       });
 

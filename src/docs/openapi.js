@@ -427,6 +427,7 @@ export const openapi = {
           mesa_id: { type: ['integer', 'null'], description: 'Mesa de un pedido presencial del personal (RN-39).' },
           hora_retiro: { type: ['string', 'null'], format: 'date-time', description: 'Hora de retiro programada (solo pedidos en línea); null = lo antes posible.' },
           listo_en: { type: ['string', 'null'], format: 'date-time', description: 'Cuándo pasó a "listo" (una sola vez).' },
+          aviso_demora_en: { type: ['string', 'null'], format: 'date-time', description: 'RF-102, RN-86: cuándo se avisó (una sola vez) que el pedido seguía solicitado pasados PEDIDO_DEMORA_MINUTOS; null si no se ha avisado.' },
           codigo_retiro: { type: ['string', 'null'], pattern: '^\\d{4}$', description: 'RF-98: código de 4 dígitos de un pedido en línea. Solo lo recibe el cliente dueño del pedido (en la respuesta de crear y en GET /pedidos/{id}); al personal se le omite el campo. null en presenciales y pedidos anteriores.' },
           requiere_codigo: { type: 'boolean', description: 'Solo para el personal: true si el pedido es en línea y tiene código de retiro (hay que pedírselo al cliente al entregar). No revela el código.' },
           codigo_bloqueado: { type: 'boolean', description: 'Solo para el personal: true si el pedido agotó los 5 intentos del código; solo un admin puede entregarlo con `entrega_sin_codigo`.' },
@@ -1800,13 +1801,35 @@ export const openapi = {
         responses: { ...ok('Guardado', ref('Carrito')), ...E400, ...E401, ...E403 }
       }
     },
+    '/tareas/pedidos-demorados': {
+      post: {
+        tags: ['Sistema'],
+        summary: 'Revisar pedidos demorados (disparo externo, RF-102)',
+        description:
+          'Sin JWT: se autentica con la cabecera `x-cron-secret` (variable CRON_SECRET, comparada en tiempo constante). Marca de forma atómica los pedidos `solicitado` que llevan al menos PEDIDO_DEMORA_MINUTOS (1 a 60, por defecto 5) sin confirmar —desde la creación o, si son programados, desde 30 min antes de la hora de retiro— y envía UNA push al personal de gestión de la sucursal y UNA al cliente. Es idempotente: un pedido ya avisado no se avisa de nuevo. Con límite de 30 peticiones por minuto. Ver docs/pedidos-demorados.md.',
+        'x-reglas': ['RN-86', 'RN-87'],
+        parameters: [{ name: 'x-cron-secret', in: 'header', required: true, schema: { type: 'string' } }],
+        responses: {
+          ...ok('Revisión hecha', { type: 'object', properties: { avisados: { type: 'integer', minimum: 0 } } }),
+          ...error('401', 'Secreto ausente o incorrecto'),
+          503: {
+            description: 'CRON_SECRET no está configurado en el servidor',
+            content: json({
+              type: 'object',
+              properties: { success: { const: false }, codigo: { const: 'cron_no_configurado' }, message: { type: 'string' } }
+            })
+          },
+          ...error('429', 'Demasiadas peticiones')
+        }
+      }
+    },
     '/dispositivos': {
       put: {
         tags: ['App del cliente'],
-        summary: 'Registrar o renovar el token de notificaciones push (RF-47)',
+        summary: 'Registrar o renovar el token de notificaciones push (RF-47, RF-102)',
         description:
-          'Token de Firebase Cloud Messaging del teléfono. Se llama al iniciar sesión (si el cliente dio el permiso de notificaciones) y cuando FCM renueva el token. Si el token era de otro cliente, pasa a este (RN-31). Máximo 10 por cliente: al pasar de 10 se borra el que lleva más tiempo sin renovarse. Las notificaciones llevan `data` `{tipo: pedido|pago, pedido_id, estado, ruta: /pedidos/<id>}` y en Android usan el canal `pedidos`.',
-        ...protegido(GRUPO.CLIENTE),
+          'Clientes y personal (RF-102). Token de Firebase Cloud Messaging del teléfono. Los clientes se guardan en `Dispositivos` y el personal en `DispositivosPersonal`; un token es de una sola cuenta: si se registra en una tabla se borra de la otra. Al personal de gestión de sucursal (admin de sucursal, cajero, empleado) le llega `data` `{tipo: pedido_demorado, pedido_id, sucursal_id, ruta: /personal/pedidos}` por el canal Android `pedidos_nuevos`. Se llama al iniciar sesión (si el cliente dio el permiso de notificaciones) y cuando FCM renueva el token. Si el token era de otro cliente, pasa a este (RN-31). Máximo 10 por cliente: al pasar de 10 se borra el que lleva más tiempo sin renovarse. Las notificaciones llevan `data` `{tipo: pedido|pago, pedido_id, estado, ruta: /pedidos/<id>}` y en Android usan el canal `pedidos`.',
+        ...protegido([...GRUPO.CLIENTE, ...GRUPO.PERSONAL]),
         ...cuerpo({
           type: 'object',
           required: ['token', 'plataforma'],
@@ -1833,7 +1856,7 @@ export const openapi = {
         summary: 'Dejar de recibir notificaciones en este teléfono',
         description:
           'Al cerrar sesión, al desactivar las notificaciones y antes de eliminar la cuenta. Solo borra el token si es del cliente de la sesión; si no existe responde igual 200 (el resultado es el mismo).',
-        ...protegido(GRUPO.CLIENTE),
+        ...protegido([...GRUPO.CLIENTE, ...GRUPO.PERSONAL]),
         ...cuerpo({ type: 'object', required: ['token'], properties: { token: { type: 'string', minLength: 1, maxLength: 255 } } }),
         responses: { ...ok('Eliminado', undefined), ...E400, ...E401, ...E403 }
       }

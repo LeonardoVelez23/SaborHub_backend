@@ -59,16 +59,13 @@ describe('Dispositivos (RF-47, RN-31)', () => {
     expect(await tokensDe(beto)).toEqual(['compartido']);
   });
 
-  it('valida el token y la plataforma, y solo lo usa el cliente', async () => {
+  it('valida el token y la plataforma, y exige sesión', async () => {
     expect((await registrar(tokenAna, { plataforma: 'android' })).status).toBe(400);
     expect((await registrar(tokenAna, { token: '  ', plataforma: 'android' })).status).toBe(400);
     expect((await registrar(tokenAna, { token: 'x'.repeat(256), plataforma: 'android' })).status).toBe(400);
     expect((await registrar(tokenAna, { token: 'fcm', plataforma: 'windows' })).status).toBe(400);
     expect((await api().put('/api/v1/dispositivos').send({ token: 'fcm', plataforma: 'ios' })).status).toBe(401);
-
-    const cajero = await crearEmpleado('cajero');
-    const res = await registrar(await login(cajero), { token: 'fcm', plataforma: 'android' });
-    expect(res.status).toBe(403);
+    // El personal también registra su token (RF-102, ver pedidos-demorados.test.js).
   });
 
   it('conserva como máximo 10 por cliente y borra el menos renovado', async () => {

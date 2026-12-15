@@ -20,6 +20,8 @@ import { crearRestauranteRepository } from './repositories/restauranteRepository
 import { crearAfiliacionRepository } from './repositories/afiliacionRepository.js';
 import { crearMesaRepository } from './repositories/mesaRepository.js';
 import { crearDispositivoRepository } from './repositories/dispositivoRepository.js';
+import { crearDispositivoPersonalRepository } from './repositories/dispositivoPersonalRepository.js';
+import { crearPedidoDemoradoService } from './services/pedidoDemoradoService.js';
 import { crearCalificacionRepository } from './repositories/calificacionRepository.js';
 import { crearIdentidadRepository } from './repositories/identidadRepository.js';
 import { crearDispositivoService } from './services/dispositivoService.js';
@@ -51,7 +53,7 @@ import { crearBiometricoService } from './services/biometricoService.js';
 import { crearCarritoService } from './services/carritoService.js';
 import { crearTiempoEstimadoService } from './services/tiempoEstimadoService.js';
 import { sendPasswordResetEmail } from './services/emailService.js';
-import { nivelDeCargo, rolDeCargo } from './utils/roles.js';
+import { GRUPO, nivelDeCargo, rolDeCargo } from './utils/roles.js';
 import { emitirToken } from './utils/sesion.js';
 import { VERSION_LEGAL } from './legal/documentos.js';
 import { crearPagoTarjetaService } from './services/pagoTarjetaService.js';
@@ -88,6 +90,7 @@ const repositorios = {
   afiliaciones: crearAfiliacionRepository(modelos),
   mesas: crearMesaRepository(modelos),
   dispositivos: crearDispositivoRepository(modelos),
+  dispositivosPersonal: crearDispositivoPersonalRepository(modelos),
   identidades: crearIdentidadRepository(modelos),
   calificaciones: crearCalificacionRepository(modelos)
 };
@@ -131,7 +134,22 @@ export const socialService = crearSocialService({
 });
 
 /** Teléfonos que reciben las notificaciones (RF-47). */
-export const dispositivoService = crearDispositivoService({ dispositivos: repositorios.dispositivos });
+export const dispositivoService = crearDispositivoService({
+  clientes: repositorios.dispositivos,
+  personal: repositorios.dispositivosPersonal
+});
+
+/** Aviso de pedidos demorados al personal y al cliente (RF-102, RN-86). */
+export const pedidoDemoradoService = crearPedidoDemoradoService({
+  pedidos: repositorios.pedidos,
+  dispositivosPersonal: repositorios.dispositivosPersonal,
+  dispositivosCliente: repositorios.dispositivos,
+  enviador: enviadorFcm,
+  minutos: config.pedidoDemoraMinutos,
+  rolDeCargo,
+  nivelDeCargo,
+  rolesDeGestion: GRUPO.GESTION
+});
 
 /** Clientes por restaurante (DERCAS 12, RF-43 a RF-45). */
 export const afiliacionService = crearAfiliacionService({

@@ -1,8 +1,9 @@
 import { ErrorNegocio } from '../errors/ErrorNegocio.js';
+import { GRUPO, ROL } from '../utils/roles.js';
 
 export const PLATAFORMAS = ['android', 'ios'];
 
-/** Máximo de dispositivos por cliente; se borra el menos renovado (RN-31). */
+/** Máximo de dispositivos por titular (cliente o empleado); se borra el menos renovado (RN-31). */
 export const MAXIMO_DISPOSITIVOS = 10;
 
 const validarToken = (token) => {
@@ -11,27 +12,47 @@ const validarToken = (token) => {
   return token.trim();
 };
 
-/** Registro de los teléfonos que reciben notificaciones push (RF-47, RN-31). */
-export const crearDispositivoService = ({ dispositivos, ahora = () => new Date() }) => ({
-  /**
-   * Registra o renueva el token. Si era de otro cliente (otra sesión en el
-   * mismo teléfono), pasa a este.
-   */
-  registrar: async (clienteId, { token, plataforma } = {}) => {
-    const valor = validarToken(token);
-    if (!PLATAFORMAS.includes(plataforma)) throw new ErrorNegocio('plataforma debe ser: android o ios');
+/**
+ * Registro de los teléfonos que reciben notificaciones push (RF-47, RF-102,
+ * RN-31, RN-87). Cada rol usa su repositorio (clientes o personal); el token
+ * es único entre ambos: al registrarlo en uno se borra del otro (mismo
+ * teléfono, otra cuenta).
+ */
+export const crearDispositivoService = ({ clientes, personal, ahora = () => new Date() }) => {
+  const estrategias = Object.fromEntries([
+    [ROL.CLIENTE, { propio: clientes, otro: personal }],
+    ...GRUPO.PERSONAL.map((rol) => [rol, { propio: personal, otro: clientes }])
+  ]);
 
-    const dispositivo = await dispositivos.registrar({ clienteId, token: valor, plataforma, ahora: ahora() });
-    await dispositivos.conservarRecientes(clienteId, MAXIMO_DISPOSITIVOS);
-    return { plataforma: dispositivo.plataforma, ultimo_registro: dispositivo.ultimo_registro };
-  },
+  const estrategiaDe = (usuario) => {
+    const estrategia = estrategias[usuario?.rol];
+    if (!estrategia) throw new ErrorNegocio('Rol sin notificaciones push');
+    return estrategia;
+  };
 
-  /**
-   * Al cerrar sesión, desactivar las notificaciones o antes de eliminar la
-   * cuenta. Borrar un token que no existe (o de otro cliente) no es error:
-   * el resultado es el mismo, ese cliente no recibe más en ese teléfono.
-   */
-  eliminar: async (clienteId, { token } = {}) => {
-    await dispositivos.eliminarDeClientePorToken(clienteId, validarToken(token));
-  }
-});
+  return {
+    /**
+     * Registra o renueva el token. Si era de otra cuenta (otra sesión en el
+     * mismo teléfono), pasa a esta.
+     */
+    registrar: async (usuario, { token, plataforma } = {}) => {
+      const { propio, otro } = estrategiaDe(usuario);
+      const valor = validarToken(token);
+      if (!PLATAFORMAS.includes(plataforma)) throw new ErrorNegocio('plataforma debe ser: android o ios');
+
+      await otro.eliminarTokens([valor]);
+      const dispositivo = await propio.registrar({ titularId: usuario.id, token: valor, plataforma, ahora: ahora() });
+      await propio.conservarRecientes(usuario.id, MAXIMO_DISPOSITIVOS);
+      return { plataforma: dispositivo.plataforma, ultimo_registro: dispositivo.ultimo_registro };
+    },
+
+    /**
+     * Al cerrar sesión, desactivar las notificaciones o antes de eliminar la
+     * cuenta. Borrar un token que no existe (o de otra cuenta) no es error:
+     * el resultado es el mismo, esa cuenta no recibe más en ese teléfono.
+     */
+    eliminar: async (usuario, { token } = {}) => {
+      await estrategiaDe(usuario).propio.eliminarDeTitularPorToken(usuario.id, validarToken(token));
+    }
+  };
+};
