@@ -4,10 +4,10 @@ import { Op } from 'sequelize';
 export const crearDispositivoRepository = (m) => ({
   /**
    * Crea el token o, si ya existe (de este u otro cliente), lo pasa al
-   * cliente indicado y renueva `ultimo_registro`. Un solo `INSERT … ON
+   * titular indicado y renueva `ultimo_registro`. Un solo `INSERT … ON
    * CONFLICT`: dos registros simultáneos del mismo token no chocan.
    */
-  registrar: async ({ clienteId, token, plataforma, ahora }) => {
+  registrar: async ({ titularId: clienteId, token, plataforma, ahora }) => {
     await m.Dispositivo.upsert(
       { cliente_id: clienteId, token, plataforma, ultimo_registro: ahora },
       { conflictFields: ['token'] }
@@ -16,9 +16,9 @@ export const crearDispositivoRepository = (m) => ({
   },
 
   /** Deja solo los `maximo` más recientes del cliente. */
-  conservarRecientes: async (clienteId, maximo) => {
+  conservarRecientes: async (titularId, maximo) => {
     const sobrantes = await m.Dispositivo.findAll({
-      where: { cliente_id: clienteId },
+      where: { cliente_id: titularId },
       order: [['ultimo_registro', 'DESC'], ['id', 'DESC']],
       offset: maximo,
       attributes: ['id']
@@ -28,9 +28,9 @@ export const crearDispositivoRepository = (m) => ({
     }
   },
 
-  /** Borra el token solo si es del cliente; devuelve cuántos borró. */
-  eliminarDeClientePorToken: (clienteId, token) =>
-    m.Dispositivo.destroy({ where: { cliente_id: clienteId, token } }),
+  /** Borra el token solo si es del titular (cliente); devuelve cuántos borró. */
+  eliminarDeTitularPorToken: (titularId, token) =>
+    m.Dispositivo.destroy({ where: { cliente_id: titularId, token } }),
 
   tokensDeCliente: async (clienteId) => {
     const filas = await m.Dispositivo.findAll({ where: { cliente_id: clienteId }, attributes: ['token'] });

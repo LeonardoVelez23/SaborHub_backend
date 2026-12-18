@@ -197,3 +197,27 @@ export const esFechaValida = (valor) => {
     fecha.getUTCDate() === dia
   );
 };
+
+/** Minutos antes de la hora de retiro desde los que empieza a contar la demora. */
+export const MINUTOS_ANTES_DE_RETIRO = 30;
+
+/**
+ * Desde cuándo se cuenta la espera de un pedido (RN-86): su creación o, si es
+ * programado, 30 minutos antes de la hora de retiro (lo que sea más tarde).
+ */
+export const referenciaDeDemora = ({ createdAt, hora_retiro: horaRetiro }) => {
+  const creado = new Date(createdAt).getTime();
+  if (!horaRetiro) return creado;
+  return Math.max(creado, new Date(horaRetiro).getTime() - MINUTOS_ANTES_DE_RETIRO * 60000);
+};
+
+/** Minutos que lleva esperando sin confirmar (RN-86). */
+export const minutosEnEspera = (pedido, ahora) =>
+  Math.floor((new Date(ahora).getTime() - referenciaDeDemora(pedido)) / 60000);
+
+/**
+ * Un pedido está demorado si sigue solicitado, no se avisó antes y lleva al
+ * menos `minutos` esperando (RN-86).
+ */
+export const estaDemorado = (pedido, ahora, minutos) =>
+  pedido.estado === 'solicitado' && !pedido.aviso_demora_en && minutosEnEspera(pedido, ahora) >= minutos;

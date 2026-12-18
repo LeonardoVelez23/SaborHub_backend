@@ -104,6 +104,44 @@ export const crearPedidoRepository = (m) => {
         { type: QueryTypes.SELECT }
       ),
 
+    /**
+     * Pedidos solicitados sin aviso de demora creados antes de `creadoAntes`
+     * (condición necesaria: la referencia de un pedido programado es
+     * posterior a su creación). La regla fina es `estaDemorado`.
+     */
+    candidatosADemora: (creadoAntes, retiroAntes = creadoAntes) =>
+      m.Pedido.findAll({
+        where: {
+          estado: 'solicitado',
+          aviso_demora_en: null,
+          createdAt: { [Op.lte]: creadoAntes },
+          // Un programado cuya referencia (hora_retiro − 30 min) aún no llega
+          // no ocupa el límite de 500 ni llega a la regla.
+          [Op.or]: [
+            { hora_retiro: null },
+            { hora_retiro: { [Op.lte]: retiroAntes } }
+          ]
+        },
+        attributes: ['id', 'estado', 'aviso_demora_en', 'createdAt', 'hora_retiro', 'sucursal_id', 'cliente_id'],
+        order: [['createdAt', 'ASC']],
+        limit: 500
+      }),
+
+    /**
+     * Marca de forma atómica los pedidos que aún no tenían aviso y siguen
+     * solicitados; devuelve solo los que marcó esta llamada (dos ejecuciones
+     * simultáneas no avisan dos veces).
+     */
+    marcarAvisoDemora: (ids, ahora) =>
+      ids.length === 0
+        ? []
+        : m.sequelize.query(
+            `UPDATE "Pedidos" SET aviso_demora_en = :ahora
+              WHERE id IN (:ids) AND aviso_demora_en IS NULL AND estado = 'solicitado'
+          RETURNING id, sucursal_id, cliente_id, "createdAt", hora_retiro`,
+            { replacements: { ahora, ids }, type: QueryTypes.SELECT }
+          ),
+
     /** Pedidos de un cliente con detalles y pago (GET /pedidos/mios). */
     listarDeCliente: (clienteId) =>
       m.Pedido.findAll({

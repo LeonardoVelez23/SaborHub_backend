@@ -88,6 +88,11 @@ Pedido.init({
     type: DataTypes.STRING(4),
     allowNull: true
   },
+  // Cuándo se avisó que seguía sin confirmar (una sola vez, RN-86).
+  aviso_demora_en: {
+    type: DataTypes.DATE,
+    allowNull: true
+  },
   // Intentos fallidos de entrega con código (máx. 5); nunca se publica.
   intentos_codigo: {
     type: DataTypes.SMALLINT,

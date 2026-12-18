@@ -9,6 +9,11 @@ if (!process.env.JWT_SECRET) {
   );
 }
 
+const minutosDemora = (valor) => {
+  const n = Number.parseInt(valor ?? '', 10);
+  return Number.isInteger(n) && n >= 1 && n <= 60 ? n : 5;
+};
+
 export const config = {
   port: process.env.PORT || 3000,
   nodeEnv: process.env.NODE_ENV || 'development',
@@ -24,6 +29,10 @@ export const config = {
   rateLimitEnabled: process.env.RATE_LIMIT_ENABLED !== 'false',
   // Zona horaria del restaurante: fecha y hora de los pedidos.
   zonaHoraria: process.env.APP_TIMEZONE || 'America/Guayaquil',
+  // Aviso de pedidos demorados (RN-86, RN-87): minutos sin confirmar (1 a 60)
+  // y secreto del disparo externo. Sin CRON_SECRET el endpoint responde 503.
+  pedidoDemoraMinutos: minutosDemora(process.env.PEDIDO_DEMORA_MINUTOS),
+  cronSecret: process.env.CRON_SECRET || '',
   brevoApiKey: process.env.BREVO_API_KEY || '',
   smtpHost: process.env.SMTP_HOST || 'smtp-relay.brevo.com',
   smtpPort: parseInt(process.env.SMTP_PORT || '587', 10),
