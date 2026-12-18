@@ -34,6 +34,7 @@ import { crearSocialService } from './services/socialService.js';
 import { crearMesaService } from './services/mesaService.js';
 import { crearAfiliacionService } from './services/afiliacionService.js';
 import { crearRestauranteService, crearSucursalService } from './services/restauranteService.js';
+import { crearMembresiaAutomaticaService } from './services/membresiaAutomaticaService.js';
 import { crearPedidoService } from './services/pedidoService.js';
 import { crearEstadisticasService } from './services/estadisticasService.js';
 import { crearPagoService } from './services/pagoService.js';
@@ -297,6 +298,13 @@ export const biometricoService = crearBiometricoService({
 export const carritoService = crearCarritoService({ carritos: repositorios.carritos, transacciones });
 
 export const restauranteService = crearRestauranteService({ restaurantes: repositorios.restaurantes, avisos });
+
+/** Suspensión automática por membresía vencida (con días de gracia). */
+export const membresiaAutomaticaService = crearMembresiaAutomaticaService({
+  restaurantes: repositorios.restaurantes,
+  avisos,
+  gracia: config.membresiaDiasGracia
+});
 
 /** Mesas de la sucursal (DERCAS M9). */
 export const mesaService = crearMesaService({ mesas: repositorios.mesas, sucursales: repositorios.sucursales });

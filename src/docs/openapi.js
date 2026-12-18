@@ -174,6 +174,7 @@ export const openapi = {
           telefono: { type: ['string', 'null'] },
           correo_electronico: { type: ['string', 'null'] },
           estado: { enum: ['activo', 'suspendido'] },
+          suspension_origen: { enum: ['manual', 'membresia', null], description: 'Quién suspendió: superadmin (manual) o el sistema por membresía vencida (se levanta sola al renovar). Null si está activo.' },
           motivo_suspension: { type: ['string', 'null'], maxLength: 500, description: 'Mensaje del superadmin al suspender (p. ej. falta de pago). Solo en la gestión; nunca en GET /sucursales.' },
           suspendido_en: { type: ['string', 'null'], format: 'date-time' },
           membresia_vence_en: { type: ['string', 'null'], format: 'date', description: 'Vencimiento de la membresía (AAAA-MM-DD, hora de Ecuador). Solo en la gestión; nunca en GET /sucursales.' },
@@ -782,6 +783,7 @@ export const openapi = {
               estado: { enum: ['activo', 'suspendido'] },
               motivo_suspension: { type: ['string', 'null'] },
               suspendido_en: { type: ['string', 'null'], format: 'date-time' },
+              suspension_origen: { enum: ['manual', 'membresia', null], description: 'Quién suspendió: superadmin (manual) o el sistema por membresía vencida.' },
               membresia_vence_en: { type: ['string', 'null'], format: 'date' },
               membresia_estado: { enum: ['sin_fecha', 'al_dia', 'por_vencer', 'vencida'] },
               membresia_dias_restantes: { type: ['integer', 'null'] }
@@ -814,7 +816,7 @@ export const openapi = {
             correo_electronico: { type: ['string', 'null'] },
             etiquetas_cocina: ref('EtiquetasCocina'),
             estado: { enum: ['activo', 'suspendido'] },
-            motivo_suspension: { type: 'string', minLength: 1, maxLength: 500, description: 'Solo superadmin y solo con estado suspendido (o ya suspendido). Reactivar lo borra junto con suspendido_en.' },
+            motivo_suspension: { type: 'string', minLength: 1, maxLength: 500, description: 'Solo superadmin y solo con estado suspendido (o ya suspendido). Reactivar lo borra junto con suspendido_en y suspension_origen. Suspender fija suspension_origen manual.' },
             membresia_vence_en: { type: ['string', 'null'], format: 'date', description: 'AAAA-MM-DD válida o null. Solo superadmin (otro: 403).' }
           }
         }),
@@ -1811,6 +1813,27 @@ export const openapi = {
         parameters: [{ name: 'x-cron-secret', in: 'header', required: true, schema: { type: 'string' } }],
         responses: {
           ...ok('Revisión hecha', { type: 'object', properties: { avisados: { type: 'integer', minimum: 0 } } }),
+          ...error('401', 'Secreto ausente o incorrecto'),
+          503: {
+            description: 'CRON_SECRET no está configurado en el servidor',
+            content: json({
+              type: 'object',
+              properties: { success: { const: false }, codigo: { const: 'cron_no_configurado' }, message: { type: 'string' } }
+            })
+          },
+          ...error('429', 'Demasiadas peticiones')
+        }
+      }
+    },
+    '/tareas/membresias': {
+      post: {
+        tags: ['Sistema'],
+        summary: 'Suspender restaurantes con la membresía vencida (disparo externo)',
+        description:
+          'Sin JWT: se autentica con `x-cron-secret` (CRON_SECRET). Suspende de forma atómica los restaurantes `activo` cuyo `membresia_vence_en` es anterior a hoy − MEMBRESIA_DIAS_GRACIA (0 a 30, por defecto 3; fecha de America/Guayaquil): `motivo_suspension` «Membresía vencida», `suspension_origen` `membresia`. Sin fecha nunca se suspende. Renovar o cambiar el vencimiento a una fecha vigente reactiva solo las suspensiones por membresía. Idempotente; también corre al arrancar y cada hora. Con límite de 30 peticiones por minuto. Ver docs/membresias.md.',
+        parameters: [{ name: 'x-cron-secret', in: 'header', required: true, schema: { type: 'string' } }],
+        responses: {
+          ...ok('Revisión hecha', { type: 'object', properties: { suspendidos: { type: 'integer', minimum: 0 } } }),
           ...error('401', 'Secreto ausente o incorrecto'),
           503: {
             description: 'CRON_SECRET no está configurado en el servidor',

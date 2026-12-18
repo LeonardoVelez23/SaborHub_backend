@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { postPedidosDemorados } from '../controllers/tareasController.js';
+import { postMembresias, postPedidosDemorados } from '../controllers/tareasController.js';
 import { exigirCronSecret } from '../middlewares/cronSecret.js';
 import { config } from '../config/env.js';
 
@@ -17,5 +17,6 @@ const limite = rateLimit({
 });
 
 router.post('/pedidos-demorados', limite, exigirCronSecret(), postPedidosDemorados);
+router.post('/membresias', limite, exigirCronSecret(), postMembresias);
 
 export default router;

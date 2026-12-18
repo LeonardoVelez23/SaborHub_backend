@@ -111,6 +111,7 @@ export const crearRestauranteService = ({
     return {
       ...datos,
       membresia_vence_en: datos.membresia_vence_en ?? null,
+      suspension_origen: datos.suspension_origen ?? null,
       ...membresia.resumenMembresia(datos.membresia_vence_en, hoy()),
       sucursales_total: Number(datos.sucursales_total ?? 0)
     };
@@ -161,13 +162,14 @@ export const crearRestauranteService = ({
         ? await restaurantes.buscar(usuario.restaurante_id, filtroDe(usuario))
         : null;
       if (!restaurante) throw new ErrorNegocio('Sin restaurante asignado', 404);
-      const { id, nombre, estado, motivo_suspension, suspendido_en } = restaurante;
+      const { id, nombre, estado, motivo_suspension, suspendido_en, suspension_origen } = restaurante;
       return {
         id,
         nombre,
         estado,
         motivo_suspension: motivo_suspension ?? null,
         suspendido_en: suspendido_en ?? null,
+        suspension_origen: suspension_origen ?? null,
         ...membresia.resumenMembresia(restaurante.membresia_vence_en, hoy())
       };
     },
@@ -185,7 +187,10 @@ export const crearRestauranteService = ({
       const restaurante = await restaurantes.buscar(id, filtroDe(usuario));
       if (!restaurante) throw new ErrorNegocio('Restaurante no encontrado', 404);
       const nueva = membresia.renovar(restaurante.membresia_vence_en, hoy(), meses);
-      await restaurantes.actualizar(restaurante, { membresia_vence_en: nueva });
+      // Una suspensión por membresía se levanta sola al quedar vigente; la manual no.
+      const reactivacion = membresia.reactivacionPorRenovacion(restaurante, nueva, hoy());
+      await restaurantes.actualizar(restaurante, { membresia_vence_en: nueva, ...reactivacion });
+      if (reactivacion.estado) avisos.restaurante(restaurante.id);
       return publico(await restaurantes.buscar(restaurante.id, {}));
     },
 
@@ -215,8 +220,13 @@ export const crearRestauranteService = ({
       if (datos.estado === 'activo') {
         datos.motivo_suspension = null;
         datos.suspendido_en = null;
+        datos.suspension_origen = null;
       } else if (datos.estado === 'suspendido' && restaurante.estado !== 'suspendido') {
         datos.suspendido_en = reloj();
+        datos.suspension_origen = 'manual';
+      } else if (datos.estado === undefined && datos.membresia_vence_en !== undefined) {
+        // Cambiar el vencimiento a una fecha vigente levanta la suspensión por membresía.
+        Object.assign(datos, membresia.reactivacionPorRenovacion(restaurante, datos.membresia_vence_en, hoy()));
       }
       const actualizado = await unico(() => restaurantes.actualizar(restaurante, datos));
       // Nombre o estado del restaurante se ven en el menú de cada sucursal.

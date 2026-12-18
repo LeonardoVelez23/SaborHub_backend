@@ -84,5 +84,6 @@
   "sucursalRoutes.js PUT /:id": "admin",
   "sucursalRoutes.js PUT /:id/pausa": "admin,cajero,cocinero,empleado",
   "sucursalRoutes.js DELETE /:id/pausa": "admin,cajero,cocinero,empleado",
-  "tareasRoutes.js POST /pedidos-demorados": "-"
+  "tareasRoutes.js POST /pedidos-demorados": "-",
+  "tareasRoutes.js POST /membresias": "-"
 }
