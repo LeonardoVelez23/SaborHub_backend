@@ -81,6 +81,18 @@ Pedido.init({
   listo_en: {
     type: DataTypes.DATE,
     allowNull: true
+  },
+  // Código de 4 dígitos que el cliente da al recibir un pedido en línea;
+  // solo lo ve el cliente (null en presenciales y pedidos anteriores).
+  codigo_retiro: {
+    type: DataTypes.STRING(4),
+    allowNull: true
+  },
+  // Intentos fallidos de entrega con código (máx. 5); nunca se publica.
+  intentos_codigo: {
+    type: DataTypes.SMALLINT,
+    allowNull: false,
+    defaultValue: 0
   }
 }, {
   sequelize,

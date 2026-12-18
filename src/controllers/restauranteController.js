@@ -36,6 +36,12 @@ export const createSucursal = manejar((req) => sucursalService.crear(req.user, r
   status: 201,
   message: 'Sucursal creada correctamente'
 });
+export const pausarSucursal = manejar((req) => sucursalService.pausar(req.params.id, req.user, req.body ?? {}), {
+  message: 'Pausa de pedidos actualizada correctamente'
+});
+export const reanudarSucursal = manejar((req) => sucursalService.reanudar(req.params.id, req.user), {
+  message: 'Pedidos reanudados correctamente'
+});
 export const updateSucursal = manejar((req) => sucursalService.actualizar(req.params.id, req.user, req.body ?? {}), {
   message: 'Sucursal actualizada correctamente'
 });
