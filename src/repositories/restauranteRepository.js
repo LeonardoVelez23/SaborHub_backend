@@ -15,5 +15,20 @@ export const crearRestauranteRepository = (m) => ({
     m.Restaurante.findAll({ where: filtro, attributes: CON_TOTAL, order: [['nombre', 'ASC']] }),
   buscar: (id, filtro) => m.Restaurante.findOne({ where: porId(id, filtro), attributes: CON_TOTAL }),
   crear: (datos) => sinDuplicados(() => m.Restaurante.create(datos)),
-  actualizar: (fila, datos) => sinDuplicados(() => fila.update(datos))
+  actualizar: (fila, datos) => sinDuplicados(() => fila.update(datos)),
+  /**
+   * Suspende de forma atómica los restaurantes activos con vencimiento anterior
+   * a `limite` (AAAA-MM-DD). Devuelve los ids suspendidos.
+   */
+  suspenderVencidos: async ({ limite, motivo, ahora }) => {
+    const [filas] = await m.Restaurante.sequelize.query(
+      `UPDATE "Restaurantes"
+          SET estado = 'suspendido', motivo_suspension = :motivo, suspendido_en = :ahora,
+              suspension_origen = 'membresia', "updatedAt" = :ahora
+        WHERE estado = 'activo' AND membresia_vence_en IS NOT NULL AND membresia_vence_en < :limite
+        RETURNING id`,
+      { replacements: { limite, motivo, ahora } }
+    );
+    return filas.map((f) => f.id);
+  }
 });

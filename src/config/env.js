@@ -14,6 +14,11 @@ const minutosDemora = (valor) => {
   return Number.isInteger(n) && n >= 1 && n <= 60 ? n : 5;
 };
 
+const diasGracia = (valor) => {
+  const n = Number.parseInt(valor ?? '', 10);
+  return Number.isInteger(n) && n >= 0 && n <= 30 ? n : 3;
+};
+
 export const config = {
   port: process.env.PORT || 3000,
   nodeEnv: process.env.NODE_ENV || 'development',
@@ -33,6 +38,8 @@ export const config = {
   // y secreto del disparo externo. Sin CRON_SECRET el endpoint responde 503.
   pedidoDemoraMinutos: minutosDemora(process.env.PEDIDO_DEMORA_MINUTOS),
   cronSecret: process.env.CRON_SECRET || '',
+  // Suspensión automática por membresía vencida: días de gracia (0 a 30).
+  membresiaDiasGracia: diasGracia(process.env.MEMBRESIA_DIAS_GRACIA),
   brevoApiKey: process.env.BREVO_API_KEY || '',
   smtpHost: process.env.SMTP_HOST || 'smtp-relay.brevo.com',
   smtpPort: parseInt(process.env.SMTP_PORT || '587', 10),
