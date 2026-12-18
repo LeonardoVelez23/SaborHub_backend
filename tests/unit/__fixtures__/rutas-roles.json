@@ -26,8 +26,8 @@
   "clienteRoutes.js PUT /:id": "admin,cliente",
   "clienteRoutes.js PUT /:id/bloqueo": "admin",
   "clienteRoutes.js DELETE /:id": "admin",
-  "dispositivoRoutes.js PUT /": "cliente",
-  "dispositivoRoutes.js DELETE /": "cliente",
+  "dispositivoRoutes.js PUT /": "admin,cajero,cliente,cocinero,empleado,mesero",
+  "dispositivoRoutes.js DELETE /": "admin,cajero,cliente,cocinero,empleado,mesero",
   "empleadoRoutes.js GET /": "admin",
   "empleadoRoutes.js GET /:id": "admin,cajero,empleado,mesero",
   "empleadoRoutes.js POST /": "admin",
@@ -66,6 +66,7 @@
   "productoRoutes.js GET /:id": "-",
   "productoRoutes.js POST /": "admin,cajero,empleado",
   "productoRoutes.js PUT /:id": "admin,cajero,empleado",
+  "productoRoutes.js PATCH /:id/estado": "admin,cajero,cocinero,empleado",
   "productoRoutes.js PUT /:id/imagen": "admin,cajero,empleado",
   "productoRoutes.js DELETE /:id/imagen": "admin,cajero,empleado",
   "productoRoutes.js DELETE /:id": "admin",
@@ -80,5 +81,9 @@
   "sucursalRoutes.js GET /:id": "-",
   "sucursalRoutes.js GET /recomendadas": "-",
   "sucursalRoutes.js POST /": "admin",
-  "sucursalRoutes.js PUT /:id": "admin"
+  "sucursalRoutes.js PUT /:id": "admin",
+  "sucursalRoutes.js PUT /:id/pausa": "admin,cajero,cocinero,empleado",
+  "sucursalRoutes.js DELETE /:id/pausa": "admin,cajero,cocinero,empleado",
+  "tareasRoutes.js POST /pedidos-demorados": "-",
+  "tareasRoutes.js POST /membresias": "-"
 }

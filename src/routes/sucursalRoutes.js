@@ -5,7 +5,9 @@ import {
   getSucursalesRecomendadas,
   getSucursalesGestion,
   createSucursal,
-  updateSucursal
+  updateSucursal,
+  pausarSucursal,
+  reanudarSucursal
 } from '../controllers/restauranteController.js';
 import { verifyToken, restrictTo } from '../middlewares/authMiddleware.js';
 import { GRUPO } from '../utils/roles.js';
@@ -20,5 +22,7 @@ router.get('/gestion', verifyToken, restrictTo(GRUPO.ADMIN), getSucursalesGestio
 router.get('/:id', revalidar, getSucursalPublica);
 router.post('/', verifyToken, restrictTo(GRUPO.ADMIN), createSucursal);
 router.put('/:id', verifyToken, restrictTo(GRUPO.ADMIN), updateSucursal);
+router.put('/:id/pausa', verifyToken, restrictTo(GRUPO.OPERACION), pausarSucursal);
+router.delete('/:id/pausa', verifyToken, restrictTo(GRUPO.OPERACION), reanudarSucursal);
 
 export default router;

@@ -10,6 +10,7 @@ import FotoPerfil from './FotoPerfil.js';
 import TransaccionPayphone from './TransaccionPayphone.js';
 import CredencialBiometrica from './CredencialBiometrica.js';
 import Dispositivo from './Dispositivo.js';
+import DispositivoPersonal from './DispositivoPersonal.js';
 import IdentidadExterna from './IdentidadExterna.js';
 import CarritoItem from './CarritoItem.js';
 import Restaurante from './Restaurante.js';
@@ -108,6 +109,10 @@ CarritoItem.belongsTo(Producto, { foreignKey: 'producto_id', as: 'producto' });
 Cliente.hasMany(Dispositivo, { foreignKey: 'cliente_id', as: 'dispositivos', onDelete: 'CASCADE' });
 Dispositivo.belongsTo(Cliente, { foreignKey: 'cliente_id', as: 'cliente' });
 
+// Empleado <-> DispositivoPersonal (tokens de notificaciones del personal, RF-102)
+Empleado.hasMany(DispositivoPersonal, { foreignKey: 'empleado_id', as: 'dispositivos', onDelete: 'CASCADE' });
+DispositivoPersonal.belongsTo(Empleado, { foreignKey: 'empleado_id', as: 'empleado' });
+
 // Cliente <-> IdentidadExterna (ingreso con Google o Apple, RF-49 a RF-51)
 Cliente.hasMany(IdentidadExterna, { foreignKey: 'cliente_id', as: 'identidades', onDelete: 'CASCADE' });
 IdentidadExterna.belongsTo(Cliente, { foreignKey: 'cliente_id', as: 'cliente' });
@@ -152,6 +157,7 @@ export {
   TransaccionPayphone,
   CredencialBiometrica,
   Dispositivo,
+  DispositivoPersonal,
   IdentidadExterna,
   CarritoItem,
   Restaurante,

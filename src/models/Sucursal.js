@@ -18,6 +18,9 @@ Sucursal.init(
     payphone_store_id: { type: DataTypes.STRING(100), allowNull: true },
     // Identificador de Google Maps para los enlaces de reseñas (RF-88, RN-75).
     google_place_id: { type: DataTypes.STRING(255), allowNull: true },
+    // Pausa de pedidos en línea: vigente mientras pausada_hasta sea futura.
+    pausada_hasta: { type: DataTypes.DATE, allowNull: true },
+    motivo_pausa: { type: DataTypes.STRING(80), allowNull: true },
     // Ubicación del local para que la app elija la más cercana. Van juntas
     // (ambas null o ambas con valor); Postgres devuelve NUMERIC como texto.
     latitud: {

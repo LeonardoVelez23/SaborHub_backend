@@ -142,6 +142,16 @@ export const crearProductoService = ({
       return productos.buscarConCategoria(id);
     },
 
+    /** Agota o vuelve a habilitar un producto desde la operación del local (RF-99). */
+    cambiarEstado: async (id, usuario, { estado } = {}) => {
+      if (!ESTADOS_PRODUCTO.includes(estado)) throw new ErrorNegocio('estado debe ser: disponible o no disponible');
+      const producto = await productos.buscar(id, alcanceDe(usuario));
+      if (!producto) throw noEncontrado();
+      await productos.actualizar(producto, { estado });
+      avisos.sucursal(producto.sucursal_id);
+      return productos.buscarConCategoria(id);
+    },
+
     eliminar: async (id, usuario) => {
       const producto = await productos.buscar(id, alcanceDe(usuario));
       if (!producto) throw noEncontrado();

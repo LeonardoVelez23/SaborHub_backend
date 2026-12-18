@@ -174,6 +174,7 @@ export const openapi = {
           telefono: { type: ['string', 'null'] },
           correo_electronico: { type: ['string', 'null'] },
           estado: { enum: ['activo', 'suspendido'] },
+          suspension_origen: { enum: ['manual', 'membresia', null], description: 'Quién suspendió: superadmin (manual) o el sistema por membresía vencida (se levanta sola al renovar). Null si está activo.' },
           motivo_suspension: { type: ['string', 'null'], maxLength: 500, description: 'Mensaje del superadmin al suspender (p. ej. falta de pago). Solo en la gestión; nunca en GET /sucursales.' },
           suspendido_en: { type: ['string', 'null'], format: 'date-time' },
           membresia_vence_en: { type: ['string', 'null'], format: 'date', description: 'Vencimiento de la membresía (AAAA-MM-DD, hora de Ecuador). Solo en la gestión; nunca en GET /sucursales.' },
@@ -198,6 +199,8 @@ export const openapi = {
           activa: { type: 'boolean' },
           payphone_store_id: { type: ['string', 'null'] },
           google_place_id: { type: ['string', 'null'], pattern: '^[A-Za-z0-9_-]{10,255}$', description: 'RN-75: identificador de Google Maps (RF-88). Opcional; null o vacío lo borra; se recortan espacios. Solo admin_restaurante y superadmin (403 al admin de sucursal); 400 si no cumple.' },
+          pausada_hasta: { type: ['string', 'null'], format: 'date-time', description: 'Pausa de pedidos en línea vigente hasta esa hora (RF-100); null si no hay o ya venció.' },
+          motivo_pausa: { type: ['string', 'null'], maxLength: 80, description: 'Motivo de la pausa vigente; null sin pausa.' },
           latitud: { type: ['number', 'null'], description: 'Ubicación del local (grados decimales); null si no se ha registrado.' },
           longitud: { type: ['number', 'null'], description: 'Ubicación del local; null si no se ha registrado.' },
           restaurante: { type: 'object', properties: { id: { type: 'integer' }, nombre: { type: 'string' }, estado: { type: 'string' } } }
@@ -216,6 +219,8 @@ export const openapi = {
           latitud: { type: ['number', 'null'], description: 'Grados decimales; null si no se ha registrado. Con ella la app elige la sucursal más cercana (la ubicación del usuario no se envía).' },
           longitud: { type: ['number', 'null'], description: 'Ubicación del local; null si no se ha registrado.' },
           google_place_id: { type: ['string', 'null'], description: 'Identificador de Google Maps (RN-75); null = la app no muestra enlaces a Google.' },
+          pausada_hasta: { type: ['string', 'null'], format: 'date-time', description: 'Pausa de pedidos en línea vigente hasta esa hora (RF-100); null si no hay o ya venció.' },
+          motivo_pausa: { type: ['string', 'null'], maxLength: 80, description: 'Motivo de la pausa vigente; null sin pausa.' },
           abierta: { type: 'boolean', description: 'Si atiende ahora según su horario (RN-22).' },
           tiempo_estimado_min: { type: 'integer', minimum: 5, maximum: 90, description: 'Minutos estimados de preparación: mediana de sus últimos 20 pedidos listos en 14 días (15 con menos de 3) + 2 por pedido en cola.' },
           etiquetas_cocina: { ...ref('EtiquetasCocina'), description: 'Etiquetas de cocina de su restaurante ([] si no tiene).' },
@@ -423,6 +428,10 @@ export const openapi = {
           mesa_id: { type: ['integer', 'null'], description: 'Mesa de un pedido presencial del personal (RN-39).' },
           hora_retiro: { type: ['string', 'null'], format: 'date-time', description: 'Hora de retiro programada (solo pedidos en línea); null = lo antes posible.' },
           listo_en: { type: ['string', 'null'], format: 'date-time', description: 'Cuándo pasó a "listo" (una sola vez).' },
+          aviso_demora_en: { type: ['string', 'null'], format: 'date-time', description: 'RF-102, RN-86: cuándo se avisó (una sola vez) que el pedido seguía solicitado pasados PEDIDO_DEMORA_MINUTOS; null si no se ha avisado.' },
+          codigo_retiro: { type: ['string', 'null'], pattern: '^\\d{4}$', description: 'RF-98: código de 4 dígitos de un pedido en línea. Solo lo recibe el cliente dueño del pedido (en la respuesta de crear y en GET /pedidos/{id}); al personal se le omite el campo. null en presenciales y pedidos anteriores.' },
+          requiere_codigo: { type: 'boolean', description: 'Solo para el personal: true si el pedido es en línea y tiene código de retiro (hay que pedírselo al cliente al entregar). No revela el código.' },
+          codigo_bloqueado: { type: 'boolean', description: 'Solo para el personal: true si el pedido agotó los 5 intentos del código; solo un admin puede entregarlo con `entrega_sin_codigo`.' },
           createdAt: { type: 'string', format: 'date-time' },
           updatedAt: { type: 'string', format: 'date-time' },
           cliente: {
@@ -466,6 +475,7 @@ export const openapi = {
           sucursal_id: { type: 'integer' },
           sucursal: { type: 'object', description: 'id, nombre y restaurante {id, nombre}' },
           hora_retiro: { type: ['string', 'null'], format: 'date-time', description: 'Hora de retiro programada; null = lo antes posible.' },
+          codigo_retiro: { type: ['string', 'null'], pattern: '^\\d{4}$', description: 'RF-98: código que el cliente da al recibir un pedido en línea; null en pedidos anteriores.' },
           listo_estimado_en: { type: ['string', 'null'], format: 'date-time', description: 'Solo antes de "listo": max(hora_retiro, creación + tiempo_estimado_min de la sucursal); en otros estados, null.' },
           calificacion: { type: ['integer', 'null'], minimum: 1, maximum: 5, description: 'Estrellas que el cliente dio al pedido; null si no lo ha calificado.' },
           detalles: lista(ref('DetallePedido')),
@@ -773,6 +783,7 @@ export const openapi = {
               estado: { enum: ['activo', 'suspendido'] },
               motivo_suspension: { type: ['string', 'null'] },
               suspendido_en: { type: ['string', 'null'], format: 'date-time' },
+              suspension_origen: { enum: ['manual', 'membresia', null], description: 'Quién suspendió: superadmin (manual) o el sistema por membresía vencida.' },
               membresia_vence_en: { type: ['string', 'null'], format: 'date' },
               membresia_estado: { enum: ['sin_fecha', 'al_dia', 'por_vencer', 'vencida'] },
               membresia_dias_restantes: { type: ['integer', 'null'] }
@@ -805,7 +816,7 @@ export const openapi = {
             correo_electronico: { type: ['string', 'null'] },
             etiquetas_cocina: ref('EtiquetasCocina'),
             estado: { enum: ['activo', 'suspendido'] },
-            motivo_suspension: { type: 'string', minLength: 1, maxLength: 500, description: 'Solo superadmin y solo con estado suspendido (o ya suspendido). Reactivar lo borra junto con suspendido_en.' },
+            motivo_suspension: { type: 'string', minLength: 1, maxLength: 500, description: 'Solo superadmin y solo con estado suspendido (o ya suspendido). Reactivar lo borra junto con suspendido_en y suspension_origen. Suspender fija suspension_origen manual.' },
             membresia_vence_en: { type: ['string', 'null'], format: 'date', description: 'AAAA-MM-DD válida o null. Solo superadmin (otro: 403).' }
           }
         }),
@@ -907,6 +918,54 @@ export const openapi = {
       }
     },
 
+    '/sucursales/{id}/pausa': {
+      parameters: [idParam()],
+      put: {
+        tags: ['Restaurantes'],
+        summary: 'Pausar los pedidos en línea de la sucursal (RF-100)',
+        description: 'Pausa hasta ahora + `minutos` (10, 20, 30 o 60); `{"minutos": null}` reanuda. Admin (según su alcance), cajero y cocinero de la sucursal; mesero 403; fuera del alcance 404. El cliente recibe 409 `sucursal_pausada` al pedir en línea.',
+        'x-reglas': ['RN-21', 'RN-22'],
+        ...protegido(GRUPO.OPERACION),
+        ...cuerpo({
+          type: 'object',
+          required: ['minutos'],
+          properties: {
+            minutos: { enum: [10, 20, 30, 60, null] },
+            motivo: { type: ['string', 'null'], maxLength: 80, description: 'Opcional; texto plano.' }
+          }
+        }),
+        responses: {
+          ...ok('Estado de la pausa', {
+            type: 'object',
+            properties: {
+              id: { type: 'integer' },
+              pausada_hasta: { type: ['string', 'null'], format: 'date-time' },
+              motivo_pausa: { type: ['string', 'null'] }
+            }
+          }),
+          ...E400,
+          ...E401,
+          ...E403,
+          ...E404
+        }
+      },
+      delete: {
+        tags: ['Restaurantes'],
+        summary: 'Reanudar los pedidos en línea de la sucursal (RF-100)',
+        'x-reglas': ['RN-21'],
+        ...protegido(GRUPO.OPERACION),
+        responses: {
+          ...ok('Sin pausa', {
+            type: 'object',
+            properties: { id: { type: 'integer' }, pausada_hasta: { type: 'null' }, motivo_pausa: { type: 'null' } }
+          }),
+          ...E401,
+          ...E403,
+          ...E404
+        }
+      }
+    },
+
     // ------------------------------------------------------------ Catálogo
     '/categorias': {
       get: {
@@ -984,6 +1043,22 @@ export const openapi = {
         summary: 'Eliminar producto (falla si está en pedidos)',
         ...protegido(GRUPO.ADMIN),
         responses: { ...ok('Eliminado', undefined), ...E400, ...E401, ...E403, ...E404 }
+      }
+    },
+    '/productos/{id}/estado': {
+      parameters: [idParam()],
+      patch: {
+        tags: ['Catálogo'],
+        summary: 'Agotar o volver a habilitar un producto desde la operación (RF-99)',
+        description: 'Admin (según su alcance), cajero y cocinero de la sucursal del producto; mesero 403; fuera del alcance 404. Dispara el aviso de catálogo de la sucursal.',
+        'x-reglas': ['RN-21'],
+        ...protegido(GRUPO.OPERACION),
+        ...cuerpo({
+          type: 'object',
+          required: ['estado'],
+          properties: { estado: { enum: ['disponible', 'no disponible'] } }
+        }),
+        responses: { ...ok('Producto actualizado', ref('Producto')), ...E400, ...E401, ...E403, ...E404 }
       }
     },
     '/productos/{id}/imagen': {
@@ -1291,7 +1366,9 @@ export const openapi = {
           'El pedido es de la sucursal de sus productos; todos deben ser de la misma sucursal (400 si no).',
           'La sucursal debe estar activa y su restaurante activo (400 "Esta sucursal no está recibiendo pedidos por ahora") y dentro de su horario (400 "La sucursal está fuera de su horario de atención"); el personal solo registra pedidos de su alcance.',
           'Si el cliente no está afiliado al restaurante de la sucursal (o se retiró), el pedido lo afilia en la misma transacción (RN-27, `origen` pedido; con `consentimiento_presencial: true` del personal, presencial).',
-          'Cliente bloqueado en ese restaurante: 403.'
+          'Cliente bloqueado en ese restaurante: 403.',
+          'Un pedido en línea recibe un `codigo_retiro` de 4 dígitos distinto de los pedidos activos de la sucursal; lo ve el cliente, no el personal.',
+          'Si la sucursal tiene una pausa vigente (RF-100), el cliente recibe 409 con `codigo: "sucursal_pausada"` y «<Sucursal> no recibe pedidos hasta las HH:MM» (hora local); se acepta un pedido programado con hora_retiro posterior al fin de la pausa y los presenciales del personal no se bloquean.'
         ].join(' '),
         'x-reglas': ['RN-06', 'RN-07', 'RN-08', 'RN-19', 'RN-20', 'RN-21', 'RN-22', 'RN-27', 'RN-38', 'RN-39'],
         ...protegido([...GRUPO.CLIENTE, ...GRUPO.ATENCION]),
@@ -1328,7 +1405,8 @@ export const openapi = {
           ...ok('Creado', ref('Pedido'), '201'),
           ...error('400', 'Ej.: "Stock insuficiente para \\"X\\". Disponible: 3", "Cantidad máxima por producto: 50 (producto id N)", "El producto \\"X\\" no está disponible"'),
           ...E401,
-          ...E403
+          ...E403,
+          ...error('409', 'La sucursal pausó los pedidos en línea (`codigo: "sucursal_pausada"`)')
         }
       }
     },
@@ -1408,7 +1486,8 @@ export const openapi = {
           'en preparación → listo | cancelado; listo → entregado | cancelado; entregado y cancelado son finales.',
           'Desde confirmado en adelante exige empleado_id. El cocinero no cancela (403).',
           'El mesero solo envía `{estado: "entregado"}` para un pedido listo de su sucursal; cualquier otro cambio, 403 (RN-40). Un pedido con mesa no pasa a "en línea".',
-          'Cancelar devuelve el stock y pasa el pago pendiente a rechazado y el aprobado a reembolsado.'
+          'Cancelar devuelve el stock y pasa el pago pendiente a rechazado y el aprobado a reembolsado.',
+          'Entregar un pedido en línea con código (RF-98) exige `codigo_retiro` (el del cliente): falta → 400 «Pide al cliente su código de retiro»; erróneo → 400 «El código de retiro no coincide» y cuenta un intento; tras 5 intentos fallidos, 429. Los presenciales y los pedidos anteriores sin código no lo piden.'
         ].join(' '),
         'x-reglas': ['RN-01', 'RN-02', 'RN-03', 'RN-04', 'RN-40'],
         ...protegido(GRUPO.PERSONAL),
@@ -1418,10 +1497,12 @@ export const openapi = {
             estado: ref('EstadoPedido'),
             empleado_id: { type: ['integer', 'null'] },
             empleado_preparacion_id: { type: ['integer', 'null'] },
-            modalidad: ref('Modalidad')
+            modalidad: ref('Modalidad'),
+            codigo_retiro: { type: 'string', pattern: '^\\d{4}$', description: 'Solo al pasar a entregado un pedido en línea con código.' },
+            entrega_sin_codigo: { type: 'boolean', description: 'Salida del bloqueo de 5 intentos: con `estado: "entregado"`, un admin (dentro de su alcance) entrega el pedido sin código. Otro rol: 403; pedido no bloqueado o sin estado entregado: 400. Queda como responsable el empleado_id enviado.' }
           }
         }),
-        responses: { ...ok('Actualizado', ref('Pedido')), ...E400, ...E401, ...E403, ...E404 }
+        responses: { ...ok('Actualizado', ref('Pedido')), ...E400, ...E401, ...E403, ...E404, ...error('429', 'Cinco intentos fallidos de código de retiro') }
       },
       delete: {
         tags: ['Pedidos'],
@@ -1722,13 +1803,56 @@ export const openapi = {
         responses: { ...ok('Guardado', ref('Carrito')), ...E400, ...E401, ...E403 }
       }
     },
+    '/tareas/pedidos-demorados': {
+      post: {
+        tags: ['Sistema'],
+        summary: 'Revisar pedidos demorados (disparo externo, RF-102)',
+        description:
+          'Sin JWT: se autentica con la cabecera `x-cron-secret` (variable CRON_SECRET, comparada en tiempo constante). Marca de forma atómica los pedidos `solicitado` que llevan al menos PEDIDO_DEMORA_MINUTOS (1 a 60, por defecto 5) sin confirmar —desde la creación o, si son programados, desde 30 min antes de la hora de retiro— y envía UNA push al personal de gestión de la sucursal y UNA al cliente. Es idempotente: un pedido ya avisado no se avisa de nuevo. Con límite de 30 peticiones por minuto. Ver docs/pedidos-demorados.md.',
+        'x-reglas': ['RN-86', 'RN-87'],
+        parameters: [{ name: 'x-cron-secret', in: 'header', required: true, schema: { type: 'string' } }],
+        responses: {
+          ...ok('Revisión hecha', { type: 'object', properties: { avisados: { type: 'integer', minimum: 0 } } }),
+          ...error('401', 'Secreto ausente o incorrecto'),
+          503: {
+            description: 'CRON_SECRET no está configurado en el servidor',
+            content: json({
+              type: 'object',
+              properties: { success: { const: false }, codigo: { const: 'cron_no_configurado' }, message: { type: 'string' } }
+            })
+          },
+          ...error('429', 'Demasiadas peticiones')
+        }
+      }
+    },
+    '/tareas/membresias': {
+      post: {
+        tags: ['Sistema'],
+        summary: 'Suspender restaurantes con la membresía vencida (disparo externo)',
+        description:
+          'Sin JWT: se autentica con `x-cron-secret` (CRON_SECRET). Suspende de forma atómica los restaurantes `activo` cuyo `membresia_vence_en` es anterior a hoy − MEMBRESIA_DIAS_GRACIA (0 a 30, por defecto 3; fecha de America/Guayaquil): `motivo_suspension` «Membresía vencida», `suspension_origen` `membresia`. Sin fecha nunca se suspende. Renovar o cambiar el vencimiento a una fecha vigente reactiva solo las suspensiones por membresía. Idempotente; también corre al arrancar y cada hora. Con límite de 30 peticiones por minuto. Ver docs/membresias.md.',
+        parameters: [{ name: 'x-cron-secret', in: 'header', required: true, schema: { type: 'string' } }],
+        responses: {
+          ...ok('Revisión hecha', { type: 'object', properties: { suspendidos: { type: 'integer', minimum: 0 } } }),
+          ...error('401', 'Secreto ausente o incorrecto'),
+          503: {
+            description: 'CRON_SECRET no está configurado en el servidor',
+            content: json({
+              type: 'object',
+              properties: { success: { const: false }, codigo: { const: 'cron_no_configurado' }, message: { type: 'string' } }
+            })
+          },
+          ...error('429', 'Demasiadas peticiones')
+        }
+      }
+    },
     '/dispositivos': {
       put: {
         tags: ['App del cliente'],
-        summary: 'Registrar o renovar el token de notificaciones push (RF-47)',
+        summary: 'Registrar o renovar el token de notificaciones push (RF-47, RF-102)',
         description:
-          'Token de Firebase Cloud Messaging del teléfono. Se llama al iniciar sesión (si el cliente dio el permiso de notificaciones) y cuando FCM renueva el token. Si el token era de otro cliente, pasa a este (RN-31). Máximo 10 por cliente: al pasar de 10 se borra el que lleva más tiempo sin renovarse. Las notificaciones llevan `data` `{tipo: pedido|pago, pedido_id, estado, ruta: /pedidos/<id>}` y en Android usan el canal `pedidos`.',
-        ...protegido(GRUPO.CLIENTE),
+          'Clientes y personal (RF-102). Token de Firebase Cloud Messaging del teléfono. Los clientes se guardan en `Dispositivos` y el personal en `DispositivosPersonal`; un token es de una sola cuenta: si se registra en una tabla se borra de la otra. Al personal de gestión de sucursal (admin de sucursal, cajero, empleado) le llega `data` `{tipo: pedido_demorado, pedido_id, sucursal_id, ruta: /personal/pedidos}` por el canal Android `pedidos_nuevos`. Se llama al iniciar sesión (si el cliente dio el permiso de notificaciones) y cuando FCM renueva el token. Si el token era de otro cliente, pasa a este (RN-31). Máximo 10 por cliente: al pasar de 10 se borra el que lleva más tiempo sin renovarse. Las notificaciones llevan `data` `{tipo: pedido|pago, pedido_id, estado, ruta: /pedidos/<id>}` y en Android usan el canal `pedidos`.',
+        ...protegido([...GRUPO.CLIENTE, ...GRUPO.PERSONAL]),
         ...cuerpo({
           type: 'object',
           required: ['token', 'plataforma'],
@@ -1755,7 +1879,7 @@ export const openapi = {
         summary: 'Dejar de recibir notificaciones en este teléfono',
         description:
           'Al cerrar sesión, al desactivar las notificaciones y antes de eliminar la cuenta. Solo borra el token si es del cliente de la sesión; si no existe responde igual 200 (el resultado es el mismo).',
-        ...protegido(GRUPO.CLIENTE),
+        ...protegido([...GRUPO.CLIENTE, ...GRUPO.PERSONAL]),
         ...cuerpo({ type: 'object', required: ['token'], properties: { token: { type: 'string', minLength: 1, maxLength: 255 } } }),
         responses: { ...ok('Eliminado', undefined), ...E400, ...E401, ...E403 }
       }

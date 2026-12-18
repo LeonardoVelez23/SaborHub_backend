@@ -3,10 +3,10 @@ import { putDispositivo, deleteDispositivo } from '../controllers/dispositivoCon
 import { verifyToken, restrictTo } from '../middlewares/authMiddleware.js';
 import { GRUPO } from '../utils/roles.js';
 
-/** Token de notificaciones push del teléfono del cliente (RF-47, RN-31). */
+/** Token de notificaciones push del teléfono del cliente o del personal (RF-47, RF-102, RN-31). */
 const router = Router();
 
-router.use(verifyToken, restrictTo(GRUPO.CLIENTE));
+router.use(verifyToken, restrictTo(GRUPO.CLIENTE, GRUPO.PERSONAL));
 
 router.put('/', putDispositivo);
 router.delete('/', deleteDispositivo);

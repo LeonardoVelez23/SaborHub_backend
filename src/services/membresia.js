@@ -71,3 +71,23 @@ export const filtroDe = (valor) => {
   }
   return valor;
 };
+
+export const MOTIVO_MEMBRESIA_VENCIDA = 'Membresía vencida';
+export const ORIGENES_SUSPENSION = Object.freeze(['manual', 'membresia']);
+
+/** Fecha límite: se suspenden los vencimientos anteriores a hoy − días de gracia. */
+export const limiteSuspension = (hoy, gracia) => aTexto(aUtc(hoy) - gracia * MS_DIA);
+
+/** ¿Debe suspenderse? Sin fecha nunca; solo si lleva más de `gracia` días vencida. */
+export const debeSuspenderse = (venceEn, hoy, gracia) => Boolean(venceEn) && venceEn < limiteSuspension(hoy, gracia);
+
+/**
+ * Campos que reactivan un restaurante suspendido por membresía cuando la nueva
+ * fecha ya no está vencida. {} si no corresponde (activo, suspensión manual o
+ * fecha aún vencida).
+ */
+export const reactivacionPorRenovacion = (restaurante, nuevaFecha, hoy) => {
+  const porMembresia = restaurante.estado === 'suspendido' && restaurante.suspension_origen === 'membresia';
+  if (!porMembresia || !nuevaFecha || nuevaFecha < hoy) return {};
+  return { estado: 'activo', motivo_suspension: null, suspendido_en: null, suspension_origen: null };
+};

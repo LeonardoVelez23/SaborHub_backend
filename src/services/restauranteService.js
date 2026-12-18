@@ -8,6 +8,7 @@ import { TIEMPO_BASE_MIN } from './tiempoEstimado.js';
 import { ahoraLocal } from '../utils/reloj.js';
 import * as membresia from './membresia.js';
 import { promedioDe } from './calificaciones.js';
+import { estadoDePausa, pausaDe } from './pausa.js';
 import { CLAVES_COCINA, MAX_ETIQUETAS_COCINA } from '../utils/cocinas.js';
 
 /** Texto obligatorio recortado, con largo máximo. */
@@ -110,6 +111,7 @@ export const crearRestauranteService = ({
     return {
       ...datos,
       membresia_vence_en: datos.membresia_vence_en ?? null,
+      suspension_origen: datos.suspension_origen ?? null,
       ...membresia.resumenMembresia(datos.membresia_vence_en, hoy()),
       sucursales_total: Number(datos.sucursales_total ?? 0)
     };
@@ -160,13 +162,14 @@ export const crearRestauranteService = ({
         ? await restaurantes.buscar(usuario.restaurante_id, filtroDe(usuario))
         : null;
       if (!restaurante) throw new ErrorNegocio('Sin restaurante asignado', 404);
-      const { id, nombre, estado, motivo_suspension, suspendido_en } = restaurante;
+      const { id, nombre, estado, motivo_suspension, suspendido_en, suspension_origen } = restaurante;
       return {
         id,
         nombre,
         estado,
         motivo_suspension: motivo_suspension ?? null,
         suspendido_en: suspendido_en ?? null,
+        suspension_origen: suspension_origen ?? null,
         ...membresia.resumenMembresia(restaurante.membresia_vence_en, hoy())
       };
     },
@@ -184,7 +187,10 @@ export const crearRestauranteService = ({
       const restaurante = await restaurantes.buscar(id, filtroDe(usuario));
       if (!restaurante) throw new ErrorNegocio('Restaurante no encontrado', 404);
       const nueva = membresia.renovar(restaurante.membresia_vence_en, hoy(), meses);
-      await restaurantes.actualizar(restaurante, { membresia_vence_en: nueva });
+      // Una suspensión por membresía se levanta sola al quedar vigente; la manual no.
+      const reactivacion = membresia.reactivacionPorRenovacion(restaurante, nueva, hoy());
+      await restaurantes.actualizar(restaurante, { membresia_vence_en: nueva, ...reactivacion });
+      if (reactivacion.estado) avisos.restaurante(restaurante.id);
       return publico(await restaurantes.buscar(restaurante.id, {}));
     },
 
@@ -214,8 +220,13 @@ export const crearRestauranteService = ({
       if (datos.estado === 'activo') {
         datos.motivo_suspension = null;
         datos.suspendido_en = null;
+        datos.suspension_origen = null;
       } else if (datos.estado === 'suspendido' && restaurante.estado !== 'suspendido') {
         datos.suspendido_en = reloj();
+        datos.suspension_origen = 'manual';
+      } else if (datos.estado === undefined && datos.membresia_vence_en !== undefined) {
+        // Cambiar el vencimiento a una fecha vigente levanta la suspensión por membresía.
+        Object.assign(datos, membresia.reactivacionPorRenovacion(restaurante, datos.membresia_vence_en, hoy()));
       }
       const actualizado = await unico(() => restaurantes.actualizar(restaurante, datos));
       // Nombre o estado del restaurante se ven en el menú de cada sucursal.
@@ -239,6 +250,7 @@ export const RESTAURANTE_AL_CREAR_SUCURSAL = Object.freeze({
 export const crearSucursalService = ({
   sucursales,
   reloj,
+  ahora = () => new Date(),
   avisos = SIN_AVISOS,
   calificaciones = null,
   tiempos = SIN_TIEMPOS
@@ -258,6 +270,7 @@ export const crearSucursalService = ({
     const { total = 0, suma = 0 } = resumen.get(datos.id) ?? {};
     return {
       ...datos,
+      ...estadoDePausa(datos, ahora()),
       restaurante: restaurante && { id: restaurante.id, nombre: restaurante.nombre },
       etiquetas_cocina: restaurante?.etiquetas_cocina ?? [],
       calificacion_promedio: promedioDe(suma, total),
@@ -293,6 +306,14 @@ export const crearSucursalService = ({
     });
   };
 
+  const pausar = async (id, usuario, entrada = {}) => {
+    const sucursal = await sucursales.buscar(id, alcanceDe(usuario));
+    if (!sucursal) throw new ErrorNegocio('Sucursal no encontrada', 404);
+    await sucursales.actualizar(sucursal, pausaDe(entrada, ahora()));
+    avisos.sucursal(sucursal.id);
+    return { id: sucursal.id, ...estadoDePausa(sucursal, ahora()) };
+  };
+
   return {
     listarPublicas: async () => {
       const [resumen, estimar] = await Promise.all([resumenes(), tiempos.estimador()]);
@@ -305,7 +326,18 @@ export const crearSucursalService = ({
       return publica(sucursal, await resumenes(), await tiempos.estimador());
     },
 
-    listar: (usuario) => sucursales.listar(alcanceDe(usuario)),
+    listar: async (usuario) =>
+      (await sucursales.listar(alcanceDe(usuario))).map((fila) => ({
+        ...(fila.toJSON ? fila.toJSON() : fila),
+        ...estadoDePausa(fila, ahora())
+      })),
+
+    /**
+     * Pausa los pedidos en línea (RF-100): `minutos` 10, 20, 30 o 60 con un
+     * `motivo` opcional; `minutos: null` reanuda. Fuera del alcance: 404.
+     */
+    pausar,
+    reanudar: (id, usuario) => pausar(id, usuario, { minutos: null }),
 
     crear: async (usuario, entrada) => {
       const alcance = alcanceDe(usuario);

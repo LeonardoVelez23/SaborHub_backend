@@ -14,6 +14,8 @@ Restaurante.init(
     estado: { type: DataTypes.ENUM('activo', 'suspendido'), allowNull: false, defaultValue: 'activo' },
     motivo_suspension: { type: DataTypes.TEXT, allowNull: true },
     suspendido_en: { type: DataTypes.DATE, allowNull: true },
+    // Quién suspendió: 'manual' (superadmin) o 'membresia' (automática); null si está activo.
+    suspension_origen: { type: DataTypes.STRING(20), allowNull: true, validate: { isIn: [['manual', 'membresia']] } },
     membresia_vence_en: { type: DataTypes.DATEONLY, allowNull: true },
     // Claves de utils/cocinas.js (máx. 5); alimenta el recomendador de locales.
     etiquetas_cocina: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] }

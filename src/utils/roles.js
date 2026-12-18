@@ -48,12 +48,15 @@ const grupo = (...roles) => Object.freeze(roles.flat());
  */
 const GESTION = grupo(ROL.ADMIN, ROL.EMPLEADO, ROL.CAJERO);
 const ATENCION = grupo(GESTION, ROL.MESERO);
+/** Operación del local sin atender sala: agota productos y pausa pedidos (RF-99, RF-100). */
+const OPERACION = grupo(GESTION, ROL.COCINERO);
 
 export const GRUPO = Object.freeze({
   ADMIN: grupo(ROL.ADMIN),
   CLIENTE: grupo(ROL.CLIENTE),
   GESTION,
   ATENCION,
+  OPERACION,
   PERSONAL: grupo(ATENCION, ROL.COCINERO),
   /** El propio cliente o el admin (cuenta del cliente). */
   CLIENTE_O_ADMIN: grupo(ROL.CLIENTE, ROL.ADMIN)

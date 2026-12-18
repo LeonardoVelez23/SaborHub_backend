@@ -32,7 +32,7 @@
  * titular de la plataforma, y un abogado debe revisar el texto antes de
  * publicar la app en las tiendas.
  */
-export const VERSION_LEGAL = '2026-12-08';
+export const VERSION_LEGAL = '2026-12-15';
 
 export const RESPONSABLE = {
   nombre: 'SaborHub, plataforma de pedidos a restaurantes',
@@ -197,6 +197,7 @@ const privacidad = {
         'Seguridad: los códigos de un solo uso para recuperar o cambiar tu contraseña (guardados cifrados; vencen a los 15 minutos) y, si activas el ingreso con huella o rostro, una credencial del dispositivo (guardada cifrada), el nombre del tipo de teléfono y la fecha de su último uso.',
         'Datos técnicos: la dirección IP, la fecha y la hora de las solicitudes que la aplicación hace al servidor, que quedan en sus registros de funcionamiento.',
         'Notificaciones: si permites las notificaciones en tu teléfono, un código que identifica al teléfono para enviarle avisos (token de notificaciones), el tipo de sistema (Android o iOS) y la fecha de su último registro.',
+        'Notificaciones del personal: si trabajas para un restaurante y permites las notificaciones en tu teléfono, también guardamos el token de notificaciones de tu teléfono, el tipo de sistema y la fecha de su último registro, para avisarte de los pedidos demorados de tu sucursal. Firebase (Google) actúa como encargado del envío.',
         'Reportes de fallos: si la aplicación se cierra o falla, un reporte técnico con el modelo y el sistema del teléfono, la versión de la aplicación, la pantalla en la que ocurrió, la sucursal elegida, el registro del error y un identificador aleatorio de la instalación. No incluye tu nombre, tu correo, tu identificación ni el contenido de tus pedidos.',
         'Ubicación del teléfono: si lo permites, la aplicación usa la ubicación de tu teléfono (aproximada o precisa, según lo que concedas) solo dentro del teléfono, para calcular la sucursal más cercana, las distancias y el tiempo estimado de llegada, y para centrar el mapa de locales. Esa ubicación no se envía a nuestros servidores, no se guarda y no se comparte con nadie.',
         'En tu teléfono, protegidos por el sistema operativo, se guardan el código de tu sesión, la hora de tu último uso y, si la activas, la credencial del ingreso con huella o rostro.'
@@ -264,7 +265,7 @@ const privacidad = {
         'Credencial del ingreso con huella o rostro: hasta que lo desactivas, cambias tu contraseña o eliminas tu cuenta, o tras 30 días sin usarse.',
         'Vínculo con Google: hasta que lo desvinculas o eliminas tu cuenta.',
         'Ubicación del teléfono: no la conservamos; se usa en el momento y no sale del teléfono.',
-        'Token de notificaciones: hasta que cierras sesión, desactivas las notificaciones, eliminas tu cuenta o Firebase indica que ya no es válido.',
+        'Token de notificaciones (clientes y personal): hasta que cierras sesión, desactivas las notificaciones, eliminas tu cuenta o Firebase indica que ya no es válido.',
         'Reportes de fallos: el tiempo que los conserva Firebase Crashlytics (90 días).',
         'Registros técnicos del servidor: el tiempo que los mantiene el proveedor del servidor para su funcionamiento y seguridad.'
       ]
