@@ -34,6 +34,7 @@ import { crearAvisoCatalogoService } from './services/avisoCatalogoService.js';
 import { crearEnviadorFcm } from './services/push/enviadorFcm.js';
 import { crearFirebaseAdmin } from './services/firebase/admin.js';
 import { crearVerificadorIdentidad } from './services/firebase/verificadorIdentidad.js';
+import { crearVerificadorAppCheck } from './services/firebase/verificadorAppCheck.js';
 import { crearSocialService } from './services/socialService.js';
 import { crearMesaService } from './services/mesaService.js';
 import { crearAfiliacionService } from './services/afiliacionService.js';
@@ -109,8 +110,11 @@ const otps = otpService;
 /** Cambiar de pasarela = cambiar esta línea (contrato en pasarelas/pasarelaPago.js). */
 const pasarela = crearPasarelaPayphone(config.payphone);
 
-/** Una sola app de firebase-admin para FCM y la verificación del ingreso social. */
+/** Una sola app de firebase-admin para FCM, el ingreso social y App Check. */
 const firebase = crearFirebaseAdmin({ cuentaServicio: config.firebaseServiceAccount });
+
+/** Comprueba que la petición viene de la app original (RNF-24). */
+export const verificadorAppCheck = crearVerificadorAppCheck({ firebase });
 
 const enviadorFcm = crearEnviadorFcm({ firebase });
 

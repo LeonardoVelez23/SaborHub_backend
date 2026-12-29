@@ -9,12 +9,13 @@ import {
   cambiarBloqueoCliente
 } from '../controllers/clienteController.js';
 import { verifyToken, restrictTo, tokenOpcional } from '../middlewares/authMiddleware.js';
+import { exigirAppCheckSinPersonal } from '../middlewares/appCheck.js';
 import { GRUPO } from '../utils/roles.js';
 
 const router = Router();
 
 // Registro público; el personal también crea clientes desde el panel.
-router.post('/', tokenOpcional, createCliente);
+router.post('/', tokenOpcional, exigirAppCheckSinPersonal, createCliente);
 // El personal ve solo los clientes afiliados a su restaurante (RN-26).
 router.get('/', verifyToken, restrictTo(GRUPO.ATENCION), getAllClientes);
 router.get('/buscar', verifyToken, restrictTo(GRUPO.ATENCION), buscarCliente);
