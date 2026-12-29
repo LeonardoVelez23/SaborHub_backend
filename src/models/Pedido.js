@@ -19,11 +19,11 @@ Pedido.init({
     allowNull: false
   },
   modalidad: {
-    type: DataTypes.ENUM('presencial', 'en línea'),
+    type: DataTypes.ENUM('presencial', 'en línea', 'domicilio'),
     allowNull: false
   },
   estado: {
-    type: DataTypes.ENUM('solicitado', 'confirmado', 'en preparación', 'listo', 'entregado', 'cancelado'),
+    type: DataTypes.ENUM('solicitado', 'confirmado', 'en preparación', 'listo', 'en camino', 'entregado', 'cancelado'),
     allowNull: false,
     defaultValue: 'solicitado'
   },
@@ -98,6 +98,41 @@ Pedido.init({
     type: DataTypes.SMALLINT,
     allowNull: false,
     defaultValue: 0
+  },
+  // Envíos a domicilio (M14, RN-89 a RN-93).
+  direccion_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references: { model: 'DireccionesCliente', key: 'id' }
+  },
+  // Copia inmutable de la dirección al crear el pedido; null al eliminar la cuenta.
+  direccion_entrega: {
+    type: DataTypes.JSONB,
+    allowNull: true
+  },
+  distancia_km: {
+    type: DataTypes.DECIMAL(5, 2),
+    allowNull: true,
+    get() {
+      return comoNumero(this.getDataValue('distancia_km'));
+    }
+  },
+  costo_envio: {
+    type: DataTypes.DECIMAL(10, 2),
+    allowNull: false,
+    defaultValue: 0,
+    get() {
+      return comoNumero(this.getDataValue('costo_envio'));
+    }
+  },
+  repartidor_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references: { model: 'Empleados', key: 'id' }
+  },
+  en_camino_en: {
+    type: DataTypes.DATE,
+    allowNull: true
   }
 }, {
   sequelize,

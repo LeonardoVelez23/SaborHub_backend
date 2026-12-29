@@ -32,7 +32,7 @@
  * titular de la plataforma, y un abogado debe revisar el texto antes de
  * publicar la app en las tiendas.
  */
-export const VERSION_LEGAL = '2026-12-15';
+export const VERSION_LEGAL = '2026-12-29';
 
 export const RESPONSABLE = {
   nombre: 'SaborHub, plataforma de pedidos a restaurantes',
@@ -50,7 +50,7 @@ const terminos = {
       titulo: '1. Quiénes somos y qué regulan estos términos',
       parrafos: [
         `La aplicación móvil y los servicios digitales de ${RESPONSABLE.nombre} (en adelante, "la plataforma") los presta ${RESPONSABLE.razonSocial}, con domicilio en ${RESPONSABLE.direccion} y correo de contacto ${RESPONSABLE.correo}.`,
-        'SaborHub es una plataforma que reúne a varios restaurantes (en adelante, "los restaurantes"), cada uno con una o más sucursales. Con una sola cuenta puedes ver el menú de cualquiera de ellos, hacer pedidos, seguir su estado y pagarlos. SaborHub intermedia entre tú y el restaurante: el restaurante vende, prepara y entrega los productos en su local, para que los retires o los consumas ahí. La plataforma no hace entregas a domicilio.',
+        'SaborHub es una plataforma que reúne a varios restaurantes (en adelante, "los restaurantes"), cada uno con una o más sucursales. Con una sola cuenta puedes ver el menú de cualquiera de ellos, hacer pedidos, seguir su estado y pagarlos. SaborHub intermedia entre tú y el restaurante: cada restaurante vende, prepara y entrega los productos en su local o, cuando habilita el servicio de envío a domicilio, realiza el traslado hasta tu dirección con sus propios repartidores. SaborHub no realiza traslados ni presta servicios de mensajería.',
         'Estos términos regulan la relación entre la plataforma y la persona que crea una cuenta (en adelante, "el cliente"). Los aceptas una sola vez, al registrarte, y valen para todos los restaurantes de la plataforma. Son un contrato de adhesión: en caso de duda, se interpretan a favor del cliente, conforme a la Ley Orgánica de Defensa del Consumidor (LODC).',
         'Nada de lo que dicen limita los derechos que la LODC y las demás leyes del Ecuador reconocen al consumidor; cualquier estipulación en contrario no tiene efecto (LODC, art. 43).'
       ]
@@ -86,7 +86,7 @@ const terminos = {
       titulo: '5. Pedidos',
       parrafos: [
         'Cada pedido es de una sola sucursal. Queda hecho cuando lo envías desde el carrito y la aplicación te muestra su número. Cada pedido admite hasta 50 unidades por producto.',
-        'Puedes seguir su estado en Mis pedidos: solicitado, confirmado, en preparación, listo y entregado. Lo retiras o lo consumes en el local de esa sucursal el mismo día, dentro de su horario de atención.',
+        'Puedes seguir su estado en Mis pedidos: solicitado, confirmado, en preparación, listo, en camino (en pedidos a domicilio) y entregado. Si pides para retirar o consumir en el local, lo recibes en la sucursal el mismo día, dentro de su horario de atención. Si pides a domicilio, el traslado lo hace directamente el restaurante con sus propios repartidores, dentro de su zona de cobertura y con el costo de envío informado antes de confirmar el pedido.',
         'La aplicación no permite cancelar un pedido una vez enviado. Si quieres cambiarlo o cancelarlo, acércate a la caja del restaurante antes de que empiece su preparación; si ya lo pagaste, se te devolverá el valor total.',
         'El restaurante puede cancelar un pedido cuando no pueda prepararlo, por ejemplo porque un producto se agotó o por caso fortuito o fuerza mayor. Te lo informará en la aplicación y, si ya lo pagaste, te devolverá el valor total.'
       ]
@@ -94,7 +94,7 @@ const terminos = {
     {
       titulo: '6. Pagos',
       parrafos: [
-        'Puedes pagar en el local del restaurante (efectivo, tarjeta o transferencia, según lo que tenga habilitado) o con tarjeta desde la aplicación. Cada pedido tiene un solo pago, por su valor total.',
+        'Puedes pagar en el local del restaurante (efectivo, tarjeta o transferencia, según lo que tenga habilitado), en efectivo al repartidor del restaurante al recibir un pedido a domicilio, o con tarjeta desde la aplicación (en pedidos a domicilio, antes de que salga en camino). Cada pedido tiene un solo pago, por su valor total, que incluye el costo de envío cuando corresponda.',
         'El pago con tarjeta desde la aplicación lo procesa Payphone, una pasarela de pagos, en su propia página segura. Los datos de tu tarjeta se escriben allí: la plataforma no los ve ni los guarda. Payphone aplica a ese pago sus propios términos y su política de privacidad.',
         'El pago solo se registra como aprobado cuando el servidor de la plataforma lo confirma con Payphone. Si cancelas o cierras la página de Payphone antes de terminar, no se hace ningún cobro.',
         'Si se cancela un pedido pagado con tarjeta, la devolución se hace por el mismo medio de pago. El tiempo en que se refleja en tu estado de cuenta depende del banco emisor de tu tarjeta.'
@@ -119,7 +119,7 @@ const terminos = {
       titulo: '9. Funcionamiento del servicio y responsabilidad',
       parrafos: [
         'La plataforma está pensada para funcionar durante el horario de atención de los restaurantes. Puede tener interrupciones por mantenimiento o por fallas de los servicios de terceros que usa (internet, alojamiento, correo, pasarela de pagos); procuraremos que sean breves.',
-        'Cada restaurante responde por la calidad, la preparación y la entrega de los productos que vende, en los términos de la LODC. SaborHub responde por el funcionamiento de la plataforma, por mostrar la información que publica cada restaurante y por el tratamiento de tus datos. Ninguno responde por daños causados por caso fortuito o fuerza mayor, ni por el uso de tu cuenta por terceros cuando se deba a que compartiste tu contraseña o tu teléfono.'
+        'Cada restaurante responde por la calidad, la preparación, el traslado a domicilio y la entrega de los productos que vende, en los términos de la LODC. SaborHub responde por el funcionamiento de la plataforma, por mostrar la información que publica cada restaurante y por el tratamiento de tus datos. Ninguno responde por daños causados por caso fortuito o fuerza mayor, ni por el uso de tu cuenta por terceros cuando se deba a que compartiste tu contraseña o tu teléfono.'
       ]
     },
     {
@@ -192,7 +192,8 @@ const privacidad = {
         'Cuenta: la contraseña, guardada con cifrado irreversible (nadie puede leerla, ni siquiera el personal), y la versión y la fecha en que aceptaste estos documentos.',
         'Foto de perfil: solo si decides subirla. Es opcional.',
         'Ingreso con Google: si eliges registrarte o entrar con tu cuenta de Google, Google nos entrega tu nombre, tu correo y un identificador de tu cuenta de Google. No recibimos tu contraseña de Google ni accedemos a otros datos de esa cuenta.',
-        'Carrito, pedidos y pagos: los productos y cantidades que dejas en tu carrito (para que no se pierdan al cerrar la aplicación o cambiar de teléfono); productos, cantidades, precios, fecha, hora, modalidad y estado de cada pedido; restaurante y sucursal de cada pedido; valor, método, estado y número de referencia de cada pago. En los pagos con tarjeta recibimos de Payphone solo el número de la transacción, el código de autorización, el monto y el resultado; nunca el número de la tarjeta, su fecha de vencimiento ni su código de seguridad.',
+        'Carrito, pedidos y pagos: los productos y cantidades que dejas en tu carrito (para que no se pierdan al cerrar la aplicación o cambiar de teléfono); productos, cantidades, precios, fecha, hora, modalidad, distancia y costo de envío, y estado de cada pedido; restaurante y sucursal de cada pedido; valor, método, estado y número de referencia de cada pago. En los pagos con tarjeta recibimos de Payphone solo el número de la transacción, el código de autorización, el monto y el resultado; nunca el número de la tarjeta, su fecha de vencimiento ni su código de seguridad.',
+        'Direcciones de entrega: si decides usar el servicio de envío a domicilio, guardamos las direcciones que registras voluntariamente (hasta cinco: alias, calle, referencia opcional y coordenadas) y una copia de la dirección elegida en cada pedido a domicilio.',
         'Calificaciones: las estrellas (de 1 a 5) que das a un pedido entregado, con el restaurante y la sucursal a los que corresponde. Se usan para calcular la calificación promedio de cada local y recomendarlos. Si eliminas tu cuenta, se conservan solo las estrellas, sin ningún vínculo contigo.',
         'Seguridad: los códigos de un solo uso para recuperar o cambiar tu contraseña (guardados cifrados; vencen a los 15 minutos) y, si activas el ingreso con huella o rostro, una credencial del dispositivo (guardada cifrada), el nombre del tipo de teléfono y la fecha de su último uso.',
         'Datos técnicos: la dirección IP, la fecha y la hora de las solicitudes que la aplicación hace al servidor, que quedan en sus registros de funcionamiento.',
@@ -215,6 +216,7 @@ const privacidad = {
       titulo: '5. Para qué usamos tus datos y con qué base legal',
       parrafos: [
         'Crear y administrar tu cuenta, identificarte al iniciar sesión, recibir, preparar y entregar tus pedidos, registrar sus pagos y enviarte por correo los códigos para recuperar tu contraseña. Base legal: la ejecución del contrato que aceptas al registrarte (LOPDP, art. 7 num. 5).',
+        'Guardar tus direcciones de entrega, verificar la zona de cobertura, calcular el costo de envío y permitir que el restaurante traslade tu pedido a domicilio a la dirección elegida. Base legal: la ejecución del contrato del pedido a domicilio (LOPDP, art. 7 num. 5) y, respecto de las direcciones guardadas en tu cuenta, tu consentimiento, que puedes retirar en cualquier momento eliminándolas en la aplicación (LOPDP, art. 7 num. 1 y art. 8).',
         'Proteger tu cuenta y la plataforma: cerrar sesiones vencidas, limitar los intentos de inicio de sesión, detectar accesos indebidos y conservar registros técnicos. Base legal: nuestro interés legítimo en la seguridad del servicio, que también te protege (arts. 7 num. 8 y 9).',
         'Llevar la contabilidad y cumplir las obligaciones tributarias de cada restaurante con los registros de pedidos y pagos. Base legal: el cumplimiento de una obligación legal (art. 7 num. 2).',
         'Avisarte por notificación cuando cambia el estado de tu pedido o de tu pago. Base legal: tu consentimiento, que das al permitir las notificaciones en tu teléfono y que puedes retirar cuando quieras desde Perfil o desde los ajustes del teléfono (arts. 7 num. 1 y 8).',
@@ -238,7 +240,7 @@ const privacidad = {
       titulo: '7. Quién más accede a tus datos',
       parrafos: [
         'Restaurantes: cuando haces un pedido en un restaurante, le comunicamos solo los datos necesarios para atenderlo: tus nombres y apellidos, tu identificación (si se necesita para la factura), tu correo o teléfono para contactarte por ese pedido, el detalle del pedido y su pago. El restaurante los usa solo para preparar y entregar tu pedido, cobrarlo, facturarlo y atender tus reclamos; no puede usarlos para publicidad ni cederlos. Un restaurante no ve tus pedidos en otros restaurantes ni a los clientes que nunca le han pedido.',
-        'Dentro de cada restaurante, su personal (caja, cocina, meseros y administración) accede solo a lo que necesita según su cargo. Desde Perfil puedes pedir que un restaurante deje de verte; volverá a verte si le haces un pedido nuevo. Cada restaurante también puede bloquear tu cuenta en sus locales, sin afectar el resto de la plataforma.',
+        'Dentro de cada restaurante, su personal (caja, cocina, meseros, repartidores y administración) accede solo a lo que necesita según su cargo. En particular, en un pedido a domicilio tu dirección de entrega y tu teléfono los ven únicamente tú y el repartidor asignado por el restaurante, y solo mientras el pedido está listo o en camino; el resto del personal del restaurante, sus administradores y los repartidores no asignados ven únicamente la distancia y el costo de envío, nunca tu dirección ni tu teléfono de entrega. Al entregarse o cancelarse el pedido, el repartidor deja de ver esa dirección y teléfono. Desde Perfil puedes pedir que un restaurante deje de verte; volverá a verte si le haces un pedido nuevo. Cada restaurante también puede bloquear tu cuenta en sus locales, sin afectar el resto de la plataforma.',
         'Encargados del tratamiento: empresas que nos prestan servicios y tratan los datos solo por nuestra cuenta y según nuestras instrucciones, sin usarlos para fines propios (LOPDP, art. 34): Railway (servidor de la aplicación), Supabase (base de datos, alojada en Estados Unidos), Brevo (envío de los correos con códigos, Unión Europea) y Google, mediante Firebase (envío de las notificaciones con Firebase Cloud Messaging, reportes de fallos con Crashlytics y configuración de la aplicación con Remote Config, Estados Unidos).',
         'Payphone procesa los pagos con tarjeta: recibe directamente en su página los datos de la tarjeta que escribes y, de nosotros, solo el monto y una referencia del pedido. Trata esos datos conforme a su propia política de privacidad.',
         'La aplicación descarga la tipografía de la interfaz desde los servidores de Google, que pueden registrar la dirección IP del teléfono.',
@@ -259,7 +261,8 @@ const privacidad = {
       parrafos: [
         'Conservamos los datos solo el tiempo necesario para la finalidad con la que se recogieron (LOPDP, art. 10, principio de conservación):',
         'Datos de tu cuenta y foto de perfil: mientras tu cuenta esté activa. Al eliminarla se borran de inmediato.',
-        'Pedidos y pagos: el plazo que exigen las normas tributarias y contables. Si eliminas tu cuenta, se conservan sin ningún dato que te identifique.',
+        'Pedidos y pagos: el plazo que exigen las normas tributarias y contables. Si eliminas tu cuenta, se conservan sin ningún dato que te identifique y se elimina también la copia de la dirección de entrega de tus pedidos.',
+        'Direcciones de entrega: mientras las mantengas guardadas en tu cuenta. Puedes borrar cualquiera en todo momento (los pedidos anteriores conservan su copia para el registro del servicio, salvo que elimines tu cuenta, caso en el que se borran de inmediato).',
         'Carrito: hasta que haces el pedido, lo vacías o eliminas tu cuenta.',
         'Códigos para recuperar la contraseña: hasta que se usan o vencen (15 minutos).',
         'Credencial del ingreso con huella o rostro: hasta que lo desactivas, cambias tu contraseña o eliminas tu cuenta, o tras 30 días sin usarse.',
@@ -330,8 +333,8 @@ export const ELIMINAR_CUENTA = {
     {
       titulo: 'Qué se elimina y qué se conserva',
       parrafos: [
-        'Se eliminan tu identificación, nombres, apellidos, correo electrónico, teléfono, foto de perfil, carrito, contraseña y el ingreso con huella o rostro de tus dispositivos. Ya no podrás iniciar sesión con esa cuenta.',
-        'Los pedidos y pagos se conservan sin ningún dato que te identifique, por las obligaciones contables y tributarias de los restaurantes.'
+        'Se eliminan tu identificación, nombres, apellidos, correo electrónico, teléfono, foto de perfil, direcciones de entrega guardadas, carrito, contraseña y el ingreso con huella o rostro de tus dispositivos. Ya no podrás iniciar sesión con esa cuenta.',
+        'Los pedidos y pagos se conservan sin ningún dato que te identifique (y sin dirección de entrega), por las obligaciones contables y tributarias de los restaurantes.'
       ]
     }
   ]

@@ -1,7 +1,7 @@
 import { sinDuplicados } from '../errors/RegistroDuplicado.js';
 import { filtroSucursal } from './alcance.js';
 
-const PEDIDO_RESUMEN = ['id', 'fecha', 'valor_total', 'estado'];
+const PEDIDO_RESUMEN = ['id', 'fecha', 'valor_total', 'estado', 'distancia_km', 'costo_envio'];
 
 /** Acceso a Pagos. */
 export const crearPagoRepository = (m) => ({
@@ -11,7 +11,7 @@ export const crearPagoRepository = (m) => ({
       include: {
         model: m.Pedido,
         as: 'pedido',
-        attributes: ['id', 'fecha', 'hora', 'valor_total', 'estado', 'modalidad'],
+        attributes: ['id', 'fecha', 'hora', 'valor_total', 'estado', 'modalidad', 'distancia_km', 'costo_envio'],
         where: filtroSucursal(alcance),
         required: true,
         include: { model: m.Cliente, as: 'cliente', attributes: ['id', 'nombres', 'apellidos', 'identificacion'] }
@@ -45,7 +45,7 @@ export const crearPagoRepository = (m) => ({
       include: {
         model: m.Pedido,
         as: 'pedido',
-        attributes: ['id', 'fecha', 'hora', 'valor_total', 'estado', 'modalidad', 'cliente_id'],
+        attributes: ['id', 'fecha', 'hora', 'valor_total', 'estado', 'modalidad', 'cliente_id', 'distancia_km', 'costo_envio'],
         where: filtroSucursal(alcance),
         required: true,
         include: {

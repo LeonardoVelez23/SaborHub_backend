@@ -37,6 +37,21 @@ export const POLITICAS = Object.freeze({
   'pedido.modificar_sin_restricciones': noEs(ROL.MESERO),
   /** El cocinero no cancela pedidos (RN-03). */
   'pedido.cancelar': (u) => u?.rol !== ROL.COCINERO,
+  /** Un pedido a domicilio en camino solo lo cancela un admin (M14). */
+  'pedido.cancelar_en_camino': tiene(ROL.ADMIN),
+  /**
+   * Privacidad de dirección y teléfono del cliente en pedidos (RN-93):
+   * solo el propio cliente o el repartidor asignado mientras esté listo o en camino.
+   */
+  'pedido.ver_direccion': (u, c) =>
+    (esCliente(u) && String(c?.clienteId) === String(u.id)) ||
+    (u?.rol === ROL.REPARTIDOR &&
+      c?.repartidorId != null &&
+      String(c.repartidorId) === String(u.id) &&
+      ['listo', 'en camino'].includes(c?.estado)),
+  /** Solo el repartidor asignado marca en camino o entrega su pedido (RN-91). */
+  'entrega.operar': (u, c) =>
+    u?.rol === ROL.REPARTIDOR && c?.repartidorId != null && String(c.repartidorId) === String(u.id),
 
   /** El cliente solo ve y paga lo de sus pedidos. */
   'pago.del_pedido': (u, c) => !esCliente(u) || c?.clienteId === u.id,

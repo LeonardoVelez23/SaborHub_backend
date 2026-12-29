@@ -142,9 +142,9 @@ export const openapi = {
           }
         }
       },
-      Rol: { enum: ['cliente', 'admin', 'empleado', 'cajero', 'cocinero', 'mesero'] },
-      EstadoPedido: { enum: ['solicitado', 'confirmado', 'en preparación', 'listo', 'entregado', 'cancelado'] },
-      Modalidad: { enum: ['presencial', 'en línea'] },
+      Rol: { enum: ['cliente', 'admin', 'empleado', 'cajero', 'cocinero', 'mesero', 'repartidor'] },
+      EstadoPedido: { enum: ['solicitado', 'confirmado', 'en preparación', 'listo', 'en camino', 'entregado', 'cancelado'] },
+      Modalidad: { enum: ['presencial', 'en línea', 'domicilio'] },
       MetodoPago: { enum: ['efectivo', 'tarjeta', 'transferencia'] },
       EstadoPago: { enum: ['pendiente', 'aprobado', 'rechazado', 'reembolsado'] },
       Contrasenia: {
@@ -203,6 +203,11 @@ export const openapi = {
           motivo_pausa: { type: ['string', 'null'], maxLength: 80, description: 'Motivo de la pausa vigente; null sin pausa.' },
           latitud: { type: ['number', 'null'], description: 'Ubicación del local (grados decimales); null si no se ha registrado.' },
           longitud: { type: ['number', 'null'], description: 'Ubicación del local; null si no se ha registrado.' },
+          envio_activo: { type: 'boolean', description: 'M14: si la sucursal acepta pedidos a domicilio.' },
+          envio_radio_km: { type: ['number', 'null'], minimum: 0.1, maximum: 50, description: 'Radio de cobertura en km (0.1 a 50).' },
+          envio_costo: { type: 'number', minimum: 0, maximum: 1000, description: 'Costo fijo de envío en USD (0 a 1000).' },
+          envio_minimo: { type: 'number', minimum: 0, maximum: 1000, description: 'Subtotal mínimo de productos para pedir a domicilio (0 a 1000).' },
+          envio_minutos_extra: { type: 'integer', minimum: 0, maximum: 180, description: 'Minutos adicionales estimados para el traslado (0 a 180).' },
           restaurante: { type: 'object', properties: { id: { type: 'integer' }, nombre: { type: 'string' }, estado: { type: 'string' } } }
         }
       },
@@ -221,6 +226,16 @@ export const openapi = {
           google_place_id: { type: ['string', 'null'], description: 'Identificador de Google Maps (RN-75); null = la app no muestra enlaces a Google.' },
           pausada_hasta: { type: ['string', 'null'], format: 'date-time', description: 'Pausa de pedidos en línea vigente hasta esa hora (RF-100); null si no hay o ya venció.' },
           motivo_pausa: { type: ['string', 'null'], maxLength: 80, description: 'Motivo de la pausa vigente; null sin pausa.' },
+          envio: {
+            type: ['object', 'null'],
+            description: 'null si el envío a domicilio está desactivado en esta sucursal; si está activo, sus parámetros.',
+            properties: {
+              radio_km: { type: 'number' },
+              costo: { type: 'number' },
+              minimo: { type: 'number' },
+              minutos_extra: { type: 'integer' }
+            }
+          },
           abierta: { type: 'boolean', description: 'Si atiende ahora según su horario (RN-22).' },
           tiempo_estimado_min: { type: 'integer', minimum: 5, maximum: 90, description: 'Minutos estimados de preparación: mediana de sus últimos 20 pedidos listos en 14 días (15 con menos de 3) + 2 por pedido en cola.' },
           etiquetas_cocina: { ...ref('EtiquetasCocina'), description: 'Etiquetas de cocina de su restaurante ([] si no tiene).' },
@@ -347,7 +362,7 @@ export const openapi = {
           cargo: {
             type: ['string', 'null'],
             description:
-              'admin|administrador → admin (de su sucursal); admin_restaurante → admin de todo su restaurante; superadmin → admin de la plataforma; cajero, cocinero, mesero → ese rol; otro → empleado.'
+              'admin|administrador → admin (de su sucursal); admin_restaurante → admin de todo su restaurante; superadmin → admin de la plataforma; cajero, cocinero, mesero, repartidor → ese rol (repartidor tiene nivel sucursal y no entra en GRUPO.PERSONAL); otro → empleado.'
           },
           turno_trabajo: { type: ['string', 'null'], maxLength: 50 },
           restaurante_id: { type: ['integer', 'null'], description: 'null solo para el superadmin de la plataforma.' },
@@ -412,6 +427,72 @@ export const openapi = {
           estado: ref('EstadoPago')
         }
       },
+      DireccionEntrega: {
+        type: 'object',
+        description: 'Copia congelada de la dirección de entrega de un pedido a domicilio. Solo visible para el cliente dueño y el repartidor asignado mientras está listo o en camino (RN-93).',
+        properties: {
+          alias: { type: 'string', maxLength: 40 },
+          calle: { type: 'string', maxLength: 200 },
+          referencia: { type: ['string', 'null'], maxLength: 200 },
+          latitud: { type: 'number', minimum: -90, maximum: 90 },
+          longitud: { type: 'number', minimum: -180, maximum: 180 }
+        }
+      },
+      DireccionCliente: {
+        type: 'object',
+        description: 'Dirección de entrega guardada por el cliente (RF-104, máx. 5 por cliente).',
+        properties: {
+          id: { type: 'integer' },
+          cliente_id: { type: 'integer' },
+          alias: { type: 'string', maxLength: 40 },
+          calle: { type: 'string', maxLength: 200 },
+          referencia: { type: ['string', 'null'], maxLength: 200 },
+          latitud: { type: 'number', minimum: -90, maximum: 90 },
+          longitud: { type: 'number', minimum: -180, maximum: 180 },
+          createdAt: { type: 'string', format: 'date-time' },
+          updatedAt: { type: 'string', format: 'date-time' }
+        }
+      },
+      CotizacionEnvio: {
+        type: 'object',
+        properties: {
+          disponible: { type: 'boolean' },
+          motivo: { enum: ['envio_no_disponible', 'fuera_de_cobertura', 'minimo_no_alcanzado', null] },
+          distancia_km: { type: ['number', 'null'] },
+          costo_envio: { type: 'number' },
+          minimo: { type: 'number' },
+          minutos_extra: { type: 'integer' }
+        }
+      },
+      Entrega: {
+        type: 'object',
+        description: 'Pedido a domicilio en los endpoints de /entregas. En disponibles (sin repartidor) y para admin nunca se incluyen direccion_entrega, direccion_id ni cliente.telefono (RN-93).',
+        properties: {
+          id: { type: 'integer' },
+          fecha: { type: 'string', format: 'date' },
+          hora: { type: 'string' },
+          modalidad: { const: 'domicilio' },
+          estado: ref('EstadoPedido'),
+          valor_total: { type: 'number' },
+          costo_envio: { type: 'number' },
+          distancia_km: { type: ['number', 'null'] },
+          sucursal_id: { type: 'integer' },
+          repartidor_id: { type: ['integer', 'null'] },
+          listo_en: { type: ['string', 'null'], format: 'date-time' },
+          en_camino_en: { type: ['string', 'null'], format: 'date-time' },
+          pagado: { type: 'boolean' },
+          requiere_codigo: { type: 'boolean' },
+          codigo_bloqueado: { type: 'boolean' },
+          direccion_id: { type: ['integer', 'null'], description: 'Solo para el repartidor asignado en listo o en camino (RN-93).' },
+          direccion_entrega: { oneOf: [{ type: 'null' }, ref('DireccionEntrega')], description: 'Solo para el repartidor asignado en listo o en camino (RN-93).' },
+          cliente: {
+            type: 'object',
+            description: 'En disponibles no se envía; en mias (listo o en camino) incluye id, nombres, apellidos y telefono; fuera de esos estados o para admin, sin telefono.'
+          },
+          repartidor: { type: ['object', 'null'], description: 'id, nombres, apellidos, cargo' },
+          detalles: lista(ref('DetallePedido'))
+        }
+      },
       Pedido: {
         type: 'object',
         properties: {
@@ -421,6 +502,12 @@ export const openapi = {
           modalidad: ref('Modalidad'),
           estado: ref('EstadoPedido'),
           valor_total: { type: 'number' },
+          costo_envio: { type: 'number', description: 'Costo de envío congelado (0 si no es domicilio, RN-90).' },
+          distancia_km: { type: ['number', 'null'], description: 'Distancia haversine en km para pedidos a domicilio.' },
+          direccion_id: { type: ['integer', 'null'], description: 'Solo visible para el cliente dueño del pedido (RN-93); omitido al personal.' },
+          direccion_entrega: { oneOf: [{ type: 'null' }, ref('DireccionEntrega')], description: 'Solo visible para el cliente dueño del pedido (RN-93); omitido al personal.' },
+          repartidor_id: { type: ['integer', 'null'], description: 'Repartidor asignado en pedidos a domicilio.' },
+          en_camino_en: { type: ['string', 'null'], format: 'date-time', description: 'Cuándo el repartidor marcó el pedido en camino.' },
           cliente_id: { type: 'integer' },
           empleado_id: { type: ['integer', 'null'] },
           empleado_preparacion_id: { type: ['integer', 'null'] },
@@ -429,19 +516,20 @@ export const openapi = {
           hora_retiro: { type: ['string', 'null'], format: 'date-time', description: 'Hora de retiro programada (solo pedidos en línea); null = lo antes posible.' },
           listo_en: { type: ['string', 'null'], format: 'date-time', description: 'Cuándo pasó a "listo" (una sola vez).' },
           aviso_demora_en: { type: ['string', 'null'], format: 'date-time', description: 'RF-102, RN-86: cuándo se avisó (una sola vez) que el pedido seguía solicitado pasados PEDIDO_DEMORA_MINUTOS; null si no se ha avisado.' },
-          codigo_retiro: { type: ['string', 'null'], pattern: '^\\d{4}$', description: 'RF-98: código de 4 dígitos de un pedido en línea. Solo lo recibe el cliente dueño del pedido (en la respuesta de crear y en GET /pedidos/{id}); al personal se le omite el campo. null en presenciales y pedidos anteriores.' },
-          requiere_codigo: { type: 'boolean', description: 'Solo para el personal: true si el pedido es en línea y tiene código de retiro (hay que pedírselo al cliente al entregar). No revela el código.' },
+          codigo_retiro: { type: ['string', 'null'], pattern: '^\\d{4}$', description: 'RF-98: código de 4 dígitos de un pedido en línea o a domicilio. Solo lo recibe el cliente dueño del pedido; al personal se le omite el campo. null en presenciales y pedidos anteriores.' },
+          requiere_codigo: { type: 'boolean', description: 'Solo para el personal: true si el pedido es en línea o domicilio y tiene código de retiro. No revela el código.' },
           codigo_bloqueado: { type: 'boolean', description: 'Solo para el personal: true si el pedido agotó los 5 intentos del código; solo un admin puede entregarlo con `entrega_sin_codigo`.' },
           createdAt: { type: 'string', format: 'date-time' },
           updatedAt: { type: 'string', format: 'date-time' },
           cliente: {
             type: 'object',
             description:
-              'id, nombres, apellidos, identificacion, correo_electronico, telefono, es_consumidor_final (true en pedidos de mesa sin cliente, RN-38)'
+              'id, nombres, apellidos, identificacion, correo_electronico, telefono, es_consumidor_final (en pedidos a domicilio el personal no recibe telefono, RN-93)'
           },
           mesa: { type: ['object', 'null'], description: 'id, nombre' },
           empleadoResponsable: { type: ['object', 'null'], description: 'id, nombres, apellidos, cargo' },
           empleadoPreparacion: { type: ['object', 'null'], description: 'id, nombres, apellidos, cargo' },
+          repartidor: { type: ['object', 'null'], description: 'id, nombres, apellidos, cargo' },
           detalles: lista(ref('DetallePedido'))
         }
       },
@@ -472,11 +560,17 @@ export const openapi = {
           modalidad: ref('Modalidad'),
           estado: ref('EstadoPedido'),
           valor_total: { type: 'number' },
+          costo_envio: { type: 'number', description: 'Costo de envío congelado (0 si no es domicilio).' },
+          distancia_km: { type: ['number', 'null'] },
+          direccion_id: { type: ['integer', 'null'] },
+          direccion_entrega: { oneOf: [{ type: 'null' }, ref('DireccionEntrega')] },
+          en_camino_en: { type: ['string', 'null'], format: 'date-time' },
           sucursal_id: { type: 'integer' },
           sucursal: { type: 'object', description: 'id, nombre y restaurante {id, nombre}' },
           hora_retiro: { type: ['string', 'null'], format: 'date-time', description: 'Hora de retiro programada; null = lo antes posible.' },
-          codigo_retiro: { type: ['string', 'null'], pattern: '^\\d{4}$', description: 'RF-98: código que el cliente da al recibir un pedido en línea; null en pedidos anteriores.' },
+          codigo_retiro: { type: ['string', 'null'], pattern: '^\\d{4}$', description: 'RF-98: código que el cliente da al recibir un pedido en línea o a domicilio; null en pedidos anteriores.' },
           listo_estimado_en: { type: ['string', 'null'], format: 'date-time', description: 'Solo antes de "listo": max(hora_retiro, creación + tiempo_estimado_min de la sucursal); en otros estados, null.' },
+          llegada_estimada_en: { type: ['string', 'null'], format: 'date-time', description: 'Solo en pedidos a domicilio mientras aplica listo_estimado_en: listo_estimado_en + envio_minutos_extra; si no, null.' },
           calificacion: { type: ['integer', 'null'], minimum: 1, maximum: 5, description: 'Estrellas que el cliente dio al pedido; null si no lo ha calificado.' },
           detalles: lista(ref('DetallePedido')),
           pago: {
@@ -771,9 +865,9 @@ export const openapi = {
       get: {
         tags: ['Restaurantes'],
         summary: 'Estado del restaurante de la sesión (aviso de suspensión)',
-        description: 'Todo el personal con restaurante, de cualquier cargo; usa el restaurante vigente en la base. Cliente: 403. Superadmin o personal sin restaurante: 404 «Sin restaurante asignado». Un restaurante suspendido no recibe pedidos (RN-22) pero su personal sigue pudiendo entrar y leer.',
+        description: 'Todo el personal con restaurante, de cualquier cargo (incluido repartidor); usa el restaurante vigente en la base. Cliente: 403. Superadmin o personal sin restaurante: 404 «Sin restaurante asignado». Un restaurante suspendido no recibe pedidos (RN-22) pero su personal sigue pudiendo entrar y leer.',
         'x-reglas': ['RN-22'],
-        ...protegido(GRUPO.PERSONAL),
+        ...protegido([...GRUPO.PERSONAL, ...GRUPO.REPARTO]),
         responses: {
           ...ok('Estado', {
             type: 'object',
@@ -861,6 +955,11 @@ export const openapi = {
             google_place_id: { type: ['string', 'null'], pattern: '^[A-Za-z0-9_-]{10,255}$', description: 'RN-75: identificador de Google Maps (RF-88). Opcional; null o vacío lo borra; se recortan espacios. Solo admin_restaurante y superadmin (403 al admin de sucursal); 400 si no cumple.' },
             latitud: { type: ['number', 'null'], minimum: -90, maximum: 90, description: 'Grados decimales (WGS84). Con longitud: las dos o ninguna; null las borra.' },
             longitud: { type: ['number', 'null'], minimum: -180, maximum: 180, description: 'Grados decimales (WGS84). Va con latitud.' },
+            envio_activo: { type: 'boolean', description: 'Activarlo exige coordenadas y envio_radio_km entre 0.1 y 50.' },
+            envio_radio_km: { type: ['number', 'null'], minimum: 0.1, maximum: 50 },
+            envio_costo: { type: 'number', minimum: 0, maximum: 1000 },
+            envio_minimo: { type: 'number', minimum: 0, maximum: 1000 },
+            envio_minutos_extra: { type: 'integer', minimum: 0, maximum: 180 }
           }
         }),
         responses: { ...ok('Creada', ref('Sucursal'), '201'), ...E400, ...E401, ...E403 }
@@ -896,8 +995,8 @@ export const openapi = {
       },
       put: {
         tags: ['Restaurantes'],
-        summary: 'Editar sucursal (RF-36)',
-        description: 'admin_restaurante y superadmin: todo, incluida la ubicación (latitud y longitud). Admin de la sucursal: solo telefono y horario (403 si no). Fuera del alcance: 404.',
+        summary: 'Editar sucursal (RF-36, RF-103)',
+        description: 'admin_restaurante y superadmin: todo, incluida la ubicación y envío. Admin de la sucursal: telefono, horario y campos envio_* en su sucursal (403 si toca otro campo). Activar envio_activo exige coordenadas y envio_radio_km entre 0.1 y 50 km. Fuera del alcance: 404.',
         'x-reglas': ['RN-21', 'RN-22', 'RN-24'],
         ...protegido(GRUPO.ADMIN),
         ...cuerpo({
@@ -912,6 +1011,11 @@ export const openapi = {
             google_place_id: { type: ['string', 'null'], pattern: '^[A-Za-z0-9_-]{10,255}$', description: 'RN-75: identificador de Google Maps (RF-88). Opcional; null o vacío lo borra; se recortan espacios. Solo admin_restaurante y superadmin (403 al admin de sucursal); 400 si no cumple.' },
             latitud: { type: ['number', 'null'], minimum: -90, maximum: 90, description: 'Grados decimales (WGS84). Con longitud: las dos o ninguna; null las borra.' },
             longitud: { type: ['number', 'null'], minimum: -180, maximum: 180, description: 'Grados decimales (WGS84). Va con latitud.' },
+            envio_activo: { type: 'boolean' },
+            envio_radio_km: { type: ['number', 'null'], minimum: 0.1, maximum: 50 },
+            envio_costo: { type: 'number', minimum: 0, maximum: 1000 },
+            envio_minimo: { type: 'number', minimum: 0, maximum: 1000 },
+            envio_minutos_extra: { type: 'integer', minimum: 0, maximum: 180 }
           }
         }),
         responses: { ...ok('Actualizada', ref('Sucursal')), ...E400, ...E401, ...E403, ...E404 }
@@ -1323,7 +1427,7 @@ export const openapi = {
       get: {
         tags: ['Usuarios'],
         summary: 'Un empleado (no admin: solo el suyo)',
-        ...protegido(GRUPO.ATENCION),
+        ...protegido([...GRUPO.ATENCION, ...GRUPO.REPARTO]),
         responses: { ...ok('Empleado', ref('Empleado')), ...E401, ...E403, ...E404 }
       },
       put: {
@@ -1331,7 +1435,7 @@ export const openapi = {
         summary: 'Editar empleado',
         description:
           'No admin: solo su perfil y sin cambiar cargo ni turno (403). Nadie cambia su propio correo ni su identificación (403: lo pide a un administrador; reenviar el mismo valor se ignora). Cambiar la contraseña exige `otp`, salvo el admin cambiando la de otro. Nadie cambia el cargo a `superadmin` ni se lo quita al superadmin por la API (403).',
-        ...protegido(GRUPO.PERSONAL),
+        ...protegido([...GRUPO.PERSONAL, ...GRUPO.REPARTO]),
         ...cuerpo({ allOf: [ref('Empleado'), { type: 'object', properties: { contrasenia: ref('Contrasenia'), otp: { type: 'string' } } }] }),
         responses: { ...ok('Actualizado', ref('Empleado')), ...E400, ...E401, ...E403, ...E404 }
       },
@@ -1367,10 +1471,11 @@ export const openapi = {
           'La sucursal debe estar activa y su restaurante activo (400 "Esta sucursal no está recibiendo pedidos por ahora") y dentro de su horario (400 "La sucursal está fuera de su horario de atención"); el personal solo registra pedidos de su alcance.',
           'Si el cliente no está afiliado al restaurante de la sucursal (o se retiró), el pedido lo afilia en la misma transacción (RN-27, `origen` pedido; con `consentimiento_presencial: true` del personal, presencial).',
           'Cliente bloqueado en ese restaurante: 403.',
-          'Un pedido en línea recibe un `codigo_retiro` de 4 dígitos distinto de los pedidos activos de la sucursal; lo ve el cliente, no el personal.',
-          'Si la sucursal tiene una pausa vigente (RF-100), el cliente recibe 409 con `codigo: "sucursal_pausada"` y «<Sucursal> no recibe pedidos hasta las HH:MM» (hora local); se acepta un pedido programado con hora_retiro posterior al fin de la pausa y los presenciales del personal no se bloquean.'
+          'Un pedido en línea o a domicilio recibe un `codigo_retiro` de 4 dígitos distinto de los pedidos activos de la sucursal; lo ve el cliente, no el personal.',
+          'Pedido a domicilio (RN-89, RN-90): solo lo crea el cliente (personal: 400); exige `direccion_id` propia (ajena o inexistente: 404), envío activo, sucursal abierta y sin pausa, distancia ≤ radio y subtotal ≥ mínimo (rechazos 400 con `codigo`: `envio_no_disponible`, `fuera_de_cobertura`, `minimo_no_alcanzado`). `hora_retiro` con domicilio o `direccion_id` con otra modalidad: 400. `valor_total` = subtotal + `costo_envio` congelado.',
+          'Si la sucursal tiene una pausa vigente (RF-100), el cliente recibe 409 con `codigo: "sucursal_pausada"` y «<Sucursal> no recibe pedidos hasta las HH:MM» (hora local); se acepta un pedido en línea programado con hora_retiro posterior al fin de la pausa y los presenciales del personal no se bloquean.'
         ].join(' '),
-        'x-reglas': ['RN-06', 'RN-07', 'RN-08', 'RN-19', 'RN-20', 'RN-21', 'RN-22', 'RN-27', 'RN-38', 'RN-39'],
+        'x-reglas': ['RN-06', 'RN-07', 'RN-08', 'RN-19', 'RN-20', 'RN-21', 'RN-22', 'RN-27', 'RN-38', 'RN-39', 'RN-89', 'RN-90'],
         ...protegido([...GRUPO.CLIENTE, ...GRUPO.ATENCION]),
         ...cuerpo({
           type: 'object',
@@ -1386,10 +1491,14 @@ export const openapi = {
                 nota: { type: ['string', 'null'], maxLength: 140, description: 'Opcional; se recorta, vacía = null, más de 140 caracteres = 400. Líneas del mismo producto se agrupan solo con la misma nota.' }
               }
             }),
+            direccion_id: {
+              type: 'integer',
+              description: 'Solo pedidos a domicilio (obligatorio). Debe ser una dirección propia del cliente (ajena o inexistente: 404).'
+            },
             hora_retiro: {
               type: ['string', 'null'],
               format: 'date-time',
-              description: 'Opcional, ISO 8601 con zona. Solo pedidos en línea (en presencial: null se ignora, con valor 400). Entre 15 minutos y 24 horas desde ahora y dentro de un tramo abierto de la sucursal; una sucursal cerrada ahora acepta pedidos programados para cuando abra. Sin ella: lo antes posible (exige sucursal abierta).'
+              description: 'Opcional, ISO 8601 con zona. Solo pedidos en línea (en presencial: null se ignora, con valor 400; en domicilio se rechaza con 400). Entre 15 minutos y 24 horas desde ahora y dentro de un tramo abierto de la sucursal.'
             },
             cliente_id: {
               type: 'integer',
@@ -1403,10 +1512,11 @@ export const openapi = {
         }),
         responses: {
           ...ok('Creado', ref('Pedido'), '201'),
-          ...error('400', 'Ej.: "Stock insuficiente para \\"X\\". Disponible: 3", "Cantidad máxima por producto: 50 (producto id N)", "El producto \\"X\\" no está disponible"'),
+          ...error('400', 'Ej.: stock insuficiente, cantidad > 50, `envio_no_disponible`, `fuera_de_cobertura`, `minimo_no_alcanzado`'),
           ...E401,
           ...E403,
-          ...error('409', 'La sucursal pausó los pedidos en línea (`codigo: "sucursal_pausada"`)')
+          ...E404,
+          ...error('409', 'La sucursal pausó los pedidos en línea/domicilio (`codigo: "sucursal_pausada"`)')
         }
       }
     },
@@ -1431,8 +1541,8 @@ export const openapi = {
                 type: 'integer',
                 description: 'Sin filtro de fecha: clientes registrados (superadmin) o clientes que pidieron en su alcance (resto)'
               },
-              orderStatusDistribution: { type: 'object', description: 'Cuenta por estado; los 6 estados siempre presentes' },
-              modalityDistribution: { type: 'object', description: '{presencial, "en línea", desconocida}' },
+              orderStatusDistribution: { type: 'object', description: 'Cuenta por estado; los 7 estados siempre presentes' },
+              modalityDistribution: { type: 'object', description: '{presencial, "en línea", domicilio, desconocida}' },
               popularProducts: lista({
                 type: 'object',
                 description: 'Top 5 por unidades, sin pedidos cancelados',
@@ -1475,21 +1585,22 @@ export const openapi = {
       get: {
         tags: ['Pedidos'],
         summary: 'Un pedido (el cliente solo los suyos)',
-        ...protegido(),
+        ...protegido([...GRUPO.CLIENTE, ...GRUPO.PERSONAL]),
         responses: { ...ok('Pedido (detalles con la categoría del producto)', ref('Pedido')), ...E401, ...E403, ...E404 }
       },
       put: {
         tags: ['Pedidos'],
         summary: 'Avanzar estado, asignar responsables, cambiar modalidad o cancelar (RF-17 a RF-19)',
         description: [
-          'Transiciones válidas: solicitado → confirmado | en preparación | cancelado; confirmado → en preparación | cancelado;',
-          'en preparación → listo | cancelado; listo → entregado | cancelado; entregado y cancelado son finales.',
+          'Transiciones válidas: en presencial y en línea, listo → entregado; en domicilio, listo → en camino → entregado (entregado y cancelado son finales).',
+          'En domicilio, `en camino` y `entregado` se rechazan aquí con 409 (se operan por /entregas), salvo `entrega_sin_codigo: true` de un admin desde `en camino` cuando agotó los intentos y el pedido ya está pagado (si no, 409 `cobro_requerido`).',
+          'Un pedido `en camino` solo lo cancela un admin (403 a otros roles). No se cambia la modalidad desde ni hacia `domicilio` (400).',
           'Desde confirmado en adelante exige empleado_id. El cocinero no cancela (403).',
           'El mesero solo envía `{estado: "entregado"}` para un pedido listo de su sucursal; cualquier otro cambio, 403 (RN-40). Un pedido con mesa no pasa a "en línea".',
           'Cancelar devuelve el stock y pasa el pago pendiente a rechazado y el aprobado a reembolsado.',
-          'Entregar un pedido en línea con código (RF-98) exige `codigo_retiro` (el del cliente): falta → 400 «Pide al cliente su código de retiro»; erróneo → 400 «El código de retiro no coincide» y cuenta un intento; tras 5 intentos fallidos, 429. Los presenciales y los pedidos anteriores sin código no lo piden.'
+          'Entregar un pedido en línea con código (RF-98) exige `codigo_retiro` (el del cliente): falta → 400 «Pide al cliente su código de retiro»; erróneo → 400 «El código de retiro no coincide» y cuenta un intento; tras 5 intentos fallidos, 429.'
         ].join(' '),
-        'x-reglas': ['RN-01', 'RN-02', 'RN-03', 'RN-04', 'RN-40'],
+        'x-reglas': ['RN-01', 'RN-02', 'RN-03', 'RN-04', 'RN-40', 'RN-93'],
         ...protegido(GRUPO.PERSONAL),
         ...cuerpo({
           type: 'object',
@@ -1499,10 +1610,10 @@ export const openapi = {
             empleado_preparacion_id: { type: ['integer', 'null'] },
             modalidad: ref('Modalidad'),
             codigo_retiro: { type: 'string', pattern: '^\\d{4}$', description: 'Solo al pasar a entregado un pedido en línea con código.' },
-            entrega_sin_codigo: { type: 'boolean', description: 'Salida del bloqueo de 5 intentos: con `estado: "entregado"`, un admin (dentro de su alcance) entrega el pedido sin código. Otro rol: 403; pedido no bloqueado o sin estado entregado: 400. Queda como responsable el empleado_id enviado.' }
+            entrega_sin_codigo: { type: 'boolean', description: 'Salida del bloqueo de 5 intentos: con `estado: "entregado"`, un admin entrega el pedido sin código. En domicilio solo desde `en camino` y exige pago aprobado.' }
           }
         }),
-        responses: { ...ok('Actualizado', ref('Pedido')), ...E400, ...E401, ...E403, ...E404, ...error('429', 'Cinco intentos fallidos de código de retiro') }
+        responses: { ...ok('Actualizado', ref('Pedido')), ...E400, ...E401, ...E403, ...E404, ...error('409', 'Operación reservada a /entregas o pago requerido (`cobro_requerido`)'), ...error('429', 'Cinco intentos fallidos de código de retiro') }
       },
       delete: {
         tags: ['Pedidos'],
@@ -1645,6 +1756,7 @@ export const openapi = {
           ...E401,
           ...E403,
           ...E404,
+          ...error('409', 'Pedido a domicilio ya está en camino o entregado'),
           ...error('502', 'Payphone no respondió o no devolvió payWithCard'),
           ...error('503', 'Payphone no configurado (falta PAYPHONE_TOKEN o PAYPHONE_RESPONSE_URL)')
         }
@@ -1655,7 +1767,7 @@ export const openapi = {
       get: {
         tags: ['Pagos'],
         summary: 'Pago de un pedido (el cliente solo de los suyos)',
-        ...protegido(),
+        ...protegido([...GRUPO.CLIENTE, ...GRUPO.PERSONAL]),
         responses: { ...ok('Pago', ref('Pago')), ...E401, ...E403, ...E404 }
       }
     },
@@ -1664,7 +1776,7 @@ export const openapi = {
       get: {
         tags: ['Pagos'],
         summary: 'Un pago (el cliente solo los suyos)',
-        ...protegido(),
+        ...protegido([...GRUPO.CLIENTE, ...GRUPO.PERSONAL]),
         responses: { ...ok('Pago', ref('Pago')), ...E401, ...E403, ...E404 }
       },
       put: {
@@ -1852,7 +1964,7 @@ export const openapi = {
         summary: 'Registrar o renovar el token de notificaciones push (RF-47, RF-102)',
         description:
           'Clientes y personal (RF-102). Token de Firebase Cloud Messaging del teléfono. Los clientes se guardan en `Dispositivos` y el personal en `DispositivosPersonal`; un token es de una sola cuenta: si se registra en una tabla se borra de la otra. Al personal de gestión de sucursal (admin de sucursal, cajero, empleado) le llega `data` `{tipo: pedido_demorado, pedido_id, sucursal_id, ruta: /personal/pedidos}` por el canal Android `pedidos_nuevos`. Se llama al iniciar sesión (si el cliente dio el permiso de notificaciones) y cuando FCM renueva el token. Si el token era de otro cliente, pasa a este (RN-31). Máximo 10 por cliente: al pasar de 10 se borra el que lleva más tiempo sin renovarse. Las notificaciones llevan `data` `{tipo: pedido|pago, pedido_id, estado, ruta: /pedidos/<id>}` y en Android usan el canal `pedidos`.',
-        ...protegido([...GRUPO.CLIENTE, ...GRUPO.PERSONAL]),
+        ...protegido([...GRUPO.CLIENTE, ...GRUPO.PERSONAL, ...GRUPO.REPARTO]),
         ...cuerpo({
           type: 'object',
           required: ['token', 'plataforma'],
@@ -1879,7 +1991,7 @@ export const openapi = {
         summary: 'Dejar de recibir notificaciones en este teléfono',
         description:
           'Al cerrar sesión, al desactivar las notificaciones y antes de eliminar la cuenta. Solo borra el token si es del cliente de la sesión; si no existe responde igual 200 (el resultado es el mismo).',
-        ...protegido([...GRUPO.CLIENTE, ...GRUPO.PERSONAL]),
+        ...protegido([...GRUPO.CLIENTE, ...GRUPO.PERSONAL, ...GRUPO.REPARTO]),
         ...cuerpo({ type: 'object', required: ['token'], properties: { token: { type: 'string', minLength: 1, maxLength: 255 } } }),
         responses: { ...ok('Eliminado', undefined), ...E400, ...E401, ...E403 }
       }
@@ -1902,8 +2014,9 @@ export const openapi = {
               notificaciones: lista({ type: 'object', description: 'plataforma, token (FCM), ultimo_registro: teléfonos que reciben notificaciones push' }),
               proveedores_vinculados: lista(ref('ProveedorVinculado')),
               calificaciones: lista({ type: 'object', description: 'pedido_id, estrellas, calificado_en (las estrellas dadas a pedidos entregados)' }),
+              direcciones: lista({ type: 'object', description: 'alias, calle, referencia, latitud, longitud, creada_en, actualizada_en (direcciones guardadas para domicilio)' }),
               aceptacion_legal: { type: ['object', 'null'], description: 'version, aceptado_en' },
-              pedidos: lista({ type: 'object', description: 'id, fecha, hora, modalidad, estado, valor_total, productos[], pago' })
+              pedidos: lista({ type: 'object', description: 'id, fecha, hora, modalidad, estado, valor_total, costo_envio, distancia_km, direccion_entrega, en_camino_en, productos[], pago' })
             }
           }),
           ...E401,
@@ -1917,8 +2030,8 @@ export const openapi = {
         summary: 'Eliminar mi cuenta (LOPDP art. 15)',
         description: [
           'Confirma con la contraseña o, en una cuenta sin contraseña propia (creada con Google o Apple), con `id_token` de menos de 5 minutos (RN-33; si no, 401 `reautenticacion_requerida`).',
-          'No se permite con pedidos en curso (no entregados ni cancelados).',
-          'Borra foto, carrito, credenciales biométricas, dispositivos y proveedores vinculados (RN-34); reemplaza identificacion por "ELIMINADO-<id>", nombres "Cliente", apellidos "eliminado",',
+          'No se permite con pedidos en curso (no entregados ni cancelados; `en camino` cuenta como en curso).',
+          'Borra foto, direcciones guardadas, carrito, credenciales biométricas, dispositivos y proveedores vinculados (RN-34), pone en null `direccion_entrega` de sus pedidos, y reemplaza identificacion por "ELIMINADO-<id>", nombres "Cliente", apellidos "eliminado",',
           'correo "eliminado-<id>@eliminado.invalid", telefono null, contraseña aleatoria, datos legales null y marca eliminado_en.',
           'La fila se conserva (los pedidos y pagos la referencian, anónimos). Las sesiones abiertas dejan de valer.'
         ].join(' '),
@@ -1931,6 +2044,168 @@ export const openapi = {
         responses: { ...ok('Cuenta eliminada', undefined), ...E400, ...E401, ...E403, ...E404 }
       }
     },
+    // ----------------------------------------- Direcciones y envíos (M14)
+    '/direcciones': {
+      get: {
+        tags: ['Envíos a domicilio'],
+        summary: 'Mis direcciones de entrega (RF-105)',
+        ...protegido(GRUPO.CLIENTE),
+        responses: { ...ok('Lista', lista(ref('DireccionCliente'))), ...E401, ...E403 }
+      },
+      post: {
+        tags: ['Envíos a domicilio'],
+        summary: 'Guardar una dirección de entrega (máx. 5, RF-105)',
+        ...protegido(GRUPO.CLIENTE),
+        ...cuerpo({
+          type: 'object',
+          required: ['alias', 'calle', 'latitud', 'longitud'],
+          properties: {
+            alias: { type: 'string', maxLength: 40 },
+            calle: { type: 'string', maxLength: 200 },
+            referencia: { type: ['string', 'null'], maxLength: 200 },
+            latitud: { type: 'number', minimum: -90, maximum: 90 },
+            longitud: { type: 'number', minimum: -180, maximum: 180 }
+          }
+        }),
+        responses: {
+          ...ok('Creada', ref('DireccionCliente'), '201'),
+          ...E400,
+          ...E401,
+          ...E403,
+          ...error('409', 'Límite de 5 direcciones alcanzado (`codigo: "limite_direcciones"`)')
+        }
+      }
+    },
+    '/direcciones/{id}': {
+      parameters: [idParam()],
+      put: {
+        tags: ['Envíos a domicilio'],
+        summary: 'Editar una dirección propia (campos parciales)',
+        ...protegido(GRUPO.CLIENTE),
+        ...cuerpo({
+          type: 'object',
+          properties: {
+            alias: { type: 'string', maxLength: 40 },
+            calle: { type: 'string', maxLength: 200 },
+            referencia: { type: ['string', 'null'], maxLength: 200 },
+            latitud: { type: 'number', minimum: -90, maximum: 90 },
+            longitud: { type: 'number', minimum: -180, maximum: 180 }
+          }
+        }),
+        responses: { ...ok('Actualizada', ref('DireccionCliente')), ...E400, ...E401, ...E403, ...E404 }
+      },
+      delete: {
+        tags: ['Envíos a domicilio'],
+        summary: 'Eliminar una dirección propia (los pedidos conservan su copia)',
+        ...protegido(GRUPO.CLIENTE),
+        responses: { ...ok('Eliminada', undefined), ...E401, ...E403, ...E404 }
+      }
+    },
+    '/entregas/cotizar': {
+      post: {
+        tags: ['Envíos a domicilio'],
+        summary: 'Cotizar envío a domicilio (RF-104, RN-89)',
+        ...protegido(GRUPO.CLIENTE),
+        ...cuerpo({
+          type: 'object',
+          required: ['sucursal_id', 'direccion_id', 'subtotal'],
+          properties: {
+            sucursal_id: { type: 'integer', minimum: 1 },
+            direccion_id: { type: 'integer', minimum: 1 },
+            subtotal: { type: 'number', minimum: 0 }
+          }
+        }),
+        responses: { ...ok('Cotización', ref('CotizacionEnvio')), ...E400, ...E401, ...E403, ...E404 }
+      }
+    },
+    '/entregas': {
+      get: {
+        tags: ['Envíos a domicilio'],
+        summary: 'Entregas disponibles y asignadas al repartidor (RF-106, RN-93)',
+        description:
+          'Devuelve `{disponibles, mias}` de la sucursal del repartidor. `disponibles` son pedidos domicilio en `listo` sin repartidor (sin dirección ni datos del cliente). `mias` son los asignados al repartidor en `listo` o `en camino`, con dirección, nombre y teléfono del cliente.',
+        'x-reglas': ['RN-91', 'RN-93'],
+        ...protegido(GRUPO.REPARTO),
+        responses: {
+          ...ok('Entregas', {
+            type: 'object',
+            properties: {
+              disponibles: lista(ref('Entrega')),
+              mias: lista(ref('Entrega'))
+            }
+          }),
+          ...E401,
+          ...E403
+        }
+      }
+    },
+    '/entregas/{id}/tomar': {
+      parameters: [idParam()],
+      post: {
+        tags: ['Envíos a domicilio'],
+        summary: 'Tomar un pedido a domicilio listo de la sucursal (RF-106, RN-91)',
+        description: 'Bloqueo de fila: si otro repartidor ya lo tomó, 409. Fuera del alcance: 404. Idempotente para el mismo repartidor. Fija `repartidor_id` y, si faltaba, `empleado_id`.',
+        'x-reglas': ['RN-02', 'RN-91'],
+        ...protegido(GRUPO.REPARTO),
+        responses: { ...ok('Tomada', ref('Entrega')), ...E400, ...E401, ...E403, ...E404, ...error('409', 'Ya fue tomado por otro repartidor') }
+      }
+    },
+    '/entregas/{id}/en-camino': {
+      parameters: [idParam()],
+      post: {
+        tags: ['Envíos a domicilio'],
+        summary: 'Marcar entrega en camino (RF-107)',
+        description: 'Solo el repartidor asignado; pasa `listo → en camino`, fija `en_camino_en` y envía push «Tu pedido #N va en camino» al cliente.',
+        'x-reglas': ['RN-91'],
+        ...protegido(GRUPO.REPARTO),
+        responses: { ...ok('En camino', ref('Entrega')), ...E400, ...E401, ...E403, ...E404 }
+      }
+    },
+    '/entregas/{id}/entregar': {
+      parameters: [idParam()],
+      post: {
+        tags: ['Envíos a domicilio'],
+        summary: 'Confirmar entrega al cliente con código y cobro opcional en efectivo (RF-108)',
+        description:
+          'Solo el repartidor asignado desde `en camino`. Valida `codigo_retiro` con las reglas de RF-98 (429 al agotar 5 intentos; si falla no cobra y guarda el intento). Sin pago aprobado exige `cobro_efectivo: true` (si no, 409 `cobro_requerido`) y aprueba el pago en efectivo en la misma transacción. Con pago ya aprobado y `cobro_efectivo: true`, responde 409 `ya_pagado`.',
+        'x-reglas': ['RN-91', 'RN-93'],
+        ...protegido(GRUPO.REPARTO),
+        ...cuerpo({
+          type: 'object',
+          required: ['codigo_retiro'],
+          properties: {
+            codigo_retiro: { type: 'string', pattern: '^\\d{4}$' },
+            cobro_efectivo: { type: 'boolean' }
+          }
+        }),
+        responses: {
+          ...ok('Entregado', ref('Entrega')),
+          ...E400,
+          ...E401,
+          ...E403,
+          ...E404,
+          ...error('409', '`cobro_requerido` o `ya_pagado`'),
+          ...error('429', 'Demasiados intentos de código de retiro')
+        }
+      }
+    },
+    '/entregas/{id}/repartidor': {
+      parameters: [idParam()],
+      put: {
+        tags: ['Envíos a domicilio'],
+        summary: 'Reasignar o liberar repartidor de un pedido a domicilio',
+        description: 'Solo admin dentro de su alcance. `repartidor_id: null` lo libera (solo en `listo`). Con id, reasigna en `listo` o `en camino` a un repartidor de esa sucursal. Nunca expone la dirección ni el teléfono del cliente (RN-93).',
+        'x-reglas': ['RN-21', 'RN-93'],
+        ...protegido(GRUPO.ADMIN),
+        ...cuerpo({
+          type: 'object',
+          required: ['repartidor_id'],
+          properties: { repartidor_id: { type: ['integer', 'null'], minimum: 1 } }
+        }),
+        responses: { ...ok('Repartidor actualizado', ref('Entrega')), ...E400, ...E401, ...E403, ...E404 }
+      }
+    },
+
     '/openapi.json': {
       get: { tags: ['Sistema'], summary: 'Este documento', responses: { 200: { description: 'OpenAPI 3.1' } } }
     },

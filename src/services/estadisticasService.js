@@ -29,10 +29,13 @@ export const crearEstadisticasService = ({ pedidos, clientes }) => ({
       orderStatusDistribution[valor] = cantidad;
     }
 
-    const modalityDistribution = { presencial: 0, 'en línea': 0, desconocida: 0 };
+    const modalityDistribution = { presencial: 0, 'en línea': 0, domicilio: 0, desconocida: 0 };
     for (const { valor, cantidad } of await pedidos.contarPorColumna('modalidad', rango)) {
-      if (valor === 'presencial' || valor === 'en línea') modalityDistribution[valor] = cantidad;
-      else modalityDistribution.desconocida += cantidad;
+      if (valor === 'presencial' || valor === 'en línea' || valor === 'domicilio') {
+        modalityDistribution[valor] = cantidad;
+      } else {
+        modalityDistribution.desconocida += cantidad;
+      }
     }
 
     const popularProducts = await pedidos.masVendidos(rango, 5);

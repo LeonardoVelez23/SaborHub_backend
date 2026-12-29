@@ -7,8 +7,8 @@ const router = Router();
 
 // Rol admin; el servicio limita por nivel (superadmin / admin de restaurante).
 router.get('/', verifyToken, restrictTo(GRUPO.ADMIN), getRestaurantes);
-// Antes de '/:id' para no chocar. Todo el personal con restaurante (cualquier cargo).
-router.get('/mio/estado', verifyToken, restrictTo(GRUPO.PERSONAL), getEstadoPropio);
+// Antes de '/:id' para no chocar. Todo el personal con restaurante (cualquier cargo, incluido repartidor).
+router.get('/mio/estado', verifyToken, restrictTo(GRUPO.PERSONAL, GRUPO.REPARTO), getEstadoPropio);
 router.get('/:id', verifyToken, restrictTo(GRUPO.ADMIN), getRestaurante);
 router.post('/', verifyToken, restrictTo(GRUPO.ADMIN), createRestaurante);
 router.post('/:id/membresia/renovar', verifyToken, restrictTo(GRUPO.ADMIN), renovarMembresia);

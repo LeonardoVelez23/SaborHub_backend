@@ -11,6 +11,7 @@ const TEXTO_PEDIDO = {
   confirmado: (n) => `Tu pedido #${n} fue confirmado`,
   'en preparación': (n) => `Tu pedido #${n} se está preparando`,
   listo: (n) => `Tu pedido #${n} está listo`,
+  'en camino': (n) => `Tu pedido #${n} va en camino`,
   entregado: (n) => `Tu pedido #${n} fue entregado`,
   cancelado: (n) => `Tu pedido #${n} fue cancelado`
 };
