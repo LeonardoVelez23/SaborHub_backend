@@ -21,7 +21,7 @@ const validarToken = (token) => {
 export const crearDispositivoService = ({ clientes, personal, ahora = () => new Date() }) => {
   const estrategias = Object.fromEntries([
     [ROL.CLIENTE, { propio: clientes, otro: personal }],
-    ...GRUPO.PERSONAL.map((rol) => [rol, { propio: personal, otro: clientes }])
+    ...[...GRUPO.PERSONAL, ...GRUPO.REPARTO].map((rol) => [rol, { propio: personal, otro: clientes }])
   ]);
 
   const estrategiaDe = (usuario) => {

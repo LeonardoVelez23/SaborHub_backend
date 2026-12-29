@@ -9,6 +9,7 @@ import { ahoraLocal } from '../utils/reloj.js';
 import * as membresia from './membresia.js';
 import { promedioDe } from './calificaciones.js';
 import { estadoDePausa, pausaDe } from './pausa.js';
+import { resumenEnvioPublico, validarConfiguracionEnvio } from './reglasEnvio.js';
 import { CLAVES_COCINA, MAX_ETIQUETAS_COCINA } from '../utils/cocinas.js';
 
 /** Texto obligatorio recortado, con largo máximo. */
@@ -263,14 +264,24 @@ export const crearSucursalService = ({
 
   /**
    * Lo que ve el cliente: si atiende ahora, las etiquetas de cocina de su
-   * restaurante y su calificación promedio (1 decimal) con el total.
+   * restaurante, su calificación promedio (1 decimal) con el total y su
+   * configuración pública de envíos (`envio` o null).
    */
   const publica = (fila, resumen = new Map(), estimar = () => TIEMPO_BASE_MIN) => {
-    const { restaurante, ...datos } = fila.toJSON ? fila.toJSON() : { ...fila };
+    const {
+      restaurante,
+      envio_activo: _ea,
+      envio_radio_km: _er,
+      envio_costo: _ec,
+      envio_minimo: _em,
+      envio_minutos_extra: _et,
+      ...datos
+    } = fila.toJSON ? fila.toJSON() : { ...fila };
     const { total = 0, suma = 0 } = resumen.get(datos.id) ?? {};
     return {
       ...datos,
       ...estadoDePausa(datos, ahora()),
+      envio: resumenEnvioPublico(fila),
       restaurante: restaurante && { id: restaurante.id, nombre: restaurante.nombre },
       etiquetas_cocina: restaurante?.etiquetas_cocina ?? [],
       calificacion_promedio: promedioDe(suma, total),
@@ -291,9 +302,11 @@ export const crearSucursalService = ({
     }
   };
 
-  const datosDe = (entrada, { nuevo }) => {
+  const datosDe = (entrada, { nuevo, actual = {} }) => {
     const { nombre, direccion, telefono, horario, activa, payphone_store_id, google_place_id } = entrada;
     if (activa !== undefined && typeof activa !== 'boolean') throw new ErrorNegocio('activa debe ser true o false');
+    const coords = coordenadasDe(entrada);
+    const envio = validarConfiguracionEnvio({ ...entrada, ...coords }, actual);
     return sinIndefinidos({
       nombre: nuevo || nombre !== undefined ? textoObligatorio(nombre, 'nombre', 150) : undefined,
       direccion: nuevo || direccion !== undefined ? textoObligatorio(direccion, 'direccion', 255) : undefined,
@@ -302,7 +315,8 @@ export const crearSucursalService = ({
       activa,
       payphone_store_id: textoOpcional(payphone_store_id, 'payphone_store_id', 100),
       google_place_id: googlePlaceIdDe(google_place_id),
-      ...coordenadasDe(entrada)
+      ...coords,
+      ...envio
     });
   };
 
@@ -353,11 +367,23 @@ export const crearSucursalService = ({
     actualizar: async (id, usuario, entrada) => {
       const sucursal = await sucursales.buscar(id, alcanceDe(usuario));
       if (!sucursal) throw new ErrorNegocio('Sucursal no encontrada', 404);
-      const datos = datosDe(entrada, { nuevo: false });
+      const datos = datosDe(entrada, { nuevo: false, actual: sucursal });
       if (nivel(usuario) === 'sucursal') {
-        const otros = Object.keys(datos).filter((campo) => !['telefono', 'horario'].includes(campo));
+        const permitidos = [
+          'telefono',
+          'horario',
+          'envio_activo',
+          'envio_radio_km',
+          'envio_costo',
+          'envio_minimo',
+          'envio_minutos_extra'
+        ];
+        const otros = Object.keys(datos).filter((campo) => !permitidos.includes(campo));
         if (otros.length) {
-          throw new ErrorNegocio('El administrador de la sucursal solo cambia su teléfono y horario', 403);
+          throw new ErrorNegocio(
+            'El administrador de la sucursal solo cambia su teléfono, horario y configuración de envío',
+            403
+          );
         }
       }
       const actualizada = await unico(() => sucursales.actualizar(sucursal, datos));

@@ -10,6 +10,7 @@ import { evaluarCodigoDeEntrega, evaluarEntregaSinCodigo, generarCodigoRetiro, p
 import { validarHoraRetiro, validarHorarioDeRetiro } from './horaRetiro.js';
 import { SIN_TIEMPOS } from './tiempoEstimadoService.js';
 import { listoEstimadoEn } from './tiempoEstimado.js';
+import { evaluarEnvioParaPedido } from './reglasEnvio.js';
 import {
   ESTADOS_CON_RESPONSABLE,
   ESTADOS_ELIMINABLES,
@@ -42,6 +43,7 @@ export const crearPedidoService = ({
   empleados,
   carritos,
   sucursales,
+  direcciones = null,
   afiliacion,
   transacciones,
   reloj,
@@ -81,12 +83,12 @@ export const crearPedidoService = ({
     if (!programado && !abiertaEn(sucursal.horario, reloj())) {
       throw new ErrorNegocio('La sucursal está fuera de su horario de atención');
     }
-    // Pausa del local (RF-100): solo frena los pedidos en línea del cliente;
-    // los presenciales del personal siguen. Uno programado para después de
-    // la pausa se acepta.
+    // Pausa del local (RF-100): frena los pedidos en línea y a domicilio del
+    // cliente; los presenciales del personal siguen. Uno programado para
+    // después de la pausa se acepta.
     if (
       esCliente(usuario) &&
-      modalidad === 'en línea' &&
+      (modalidad === 'en línea' || modalidad === 'domicilio') &&
       pausaBloqueaPedido(sucursal.pausada_hasta, ahora(), retiro)
     ) {
       throw new ErrorNegocio(
@@ -163,8 +165,16 @@ export const crearPedidoService = ({
     }
   };
 
-  /** Sin los intentos; el código solo lo ve el cliente (RF-98). */
-  const presentar = (pedido, usuario) => presentarPedido(pedido, { paraCliente: esCliente(usuario) });
+  /** Sin los intentos; el código solo lo ve el cliente (RF-98) y la dirección según RN-93. */
+  const presentar = (pedido, usuario) =>
+    presentarPedido(pedido, {
+      paraCliente: esCliente(usuario),
+      puedeVerDireccion: politicas.puede(usuario, 'pedido.ver_direccion', {
+        clienteId: pedido?.cliente_id,
+        repartidorId: pedido?.repartidor_id,
+        estado: pedido?.estado
+      })
+    });
 
   return {
     /** El cliente ve solo los suyos; el personal, los de su alcance (puede filtrar por cliente). */
@@ -189,17 +199,30 @@ export const crearPedidoService = ({
       );
       const enCola = filas.some((f) => ESTADOS_EN_COLA.includes(f.estado));
       const estimar = enCola ? await tiempos.estimador() : null;
-      return filas.map(({ calificacion, intentos_codigo: _intentos, ...datos }) => ({
-        ...datos,
-        calificacion: calificacion?.estrellas ?? null,
-        listo_estimado_en: ESTADOS_EN_COLA.includes(datos.estado)
+      return filas.map(({ calificacion, intentos_codigo: _intentos, sucursal, ...datos }) => {
+        const listoEstimado = ESTADOS_EN_COLA.includes(datos.estado)
           ? listoEstimadoEn({
               horaRetiro: datos.hora_retiro,
               creadoEn: datos.createdAt,
               tiempoMin: estimar(datos.sucursal_id)
-            }).toISOString()
-          : null
-      }));
+            })
+          : null;
+        const minutosExtra = Number(sucursal?.envio_minutos_extra ?? 0);
+        const llegadaEstimada =
+          datos.modalidad === 'domicilio' && listoEstimado
+            ? new Date(listoEstimado.getTime() + minutosExtra * 60_000).toISOString()
+            : null;
+        const sucursalLimpia = sucursal
+          ? { id: sucursal.id, nombre: sucursal.nombre, restaurante: sucursal.restaurante }
+          : sucursal;
+        return {
+          ...datos,
+          ...(sucursal !== undefined && { sucursal: sucursalLimpia }),
+          calificacion: calificacion?.estrellas ?? null,
+          listo_estimado_en: listoEstimado ? listoEstimado.toISOString() : null,
+          llegada_estimada_en: llegadaEstimada
+        };
+      });
     },
 
     /** Fuera del alcance del personal: 404, como si no existiera (CA-32). */
@@ -228,7 +251,8 @@ export const crearPedidoService = ({
         empleado_preparacion_id,
         consentimiento_presencial,
         mesa_id,
-        hora_retiro
+        hora_retiro,
+        direccion_id
       }
     ) => {
       const { pedidoId, sucursalId: sucursalDelPedido } = await transacciones.ejecutar(async (t) => {
@@ -237,6 +261,18 @@ export const crearPedidoService = ({
         const retiro = validarHoraRetiro(hora_retiro, { modalidad, ahora: ahora() });
 
         const deCliente = esCliente(usuario);
+        const esDomicilio = modalidad === 'domicilio';
+        const conDireccion = direccion_id !== undefined && direccion_id !== null && direccion_id !== '';
+        if (esDomicilio && !deCliente) {
+          throw new ErrorNegocio('Solo el cliente puede crear pedidos a domicilio');
+        }
+        if (conDireccion && !esDomicilio) {
+          throw new ErrorNegocio('direccion_id solo aplica a pedidos a domicilio');
+        }
+        if (esDomicilio && !conDireccion) {
+          throw new ErrorNegocio('direccion_id es obligatorio para pedidos a domicilio');
+        }
+
         const conMesa = mesa_id !== undefined && mesa_id !== null && mesa_id !== '';
         if (conMesa && (deCliente || modalidad !== 'presencial')) {
           throw new ErrorNegocio('Solo los pedidos presenciales del personal llevan mesa');
@@ -244,13 +280,28 @@ export const crearPedidoService = ({
         const cliente = await clienteDelPedido({ usuario, deCliente, clienteId: cliente_id, modalidad }, t);
         if (!cliente) throw new ErrorNegocio('El cliente indicado no existe');
 
-        const { lineas, total, sucursalId } = await reservarStock(cantidades, grupos, t);
+        let direccion = null;
+        if (esDomicilio) {
+          const dirId = Number(direccion_id);
+          if (!Number.isInteger(dirId) || dirId <= 0) {
+            throw new ErrorNegocio('direccion_id inválido');
+          }
+          direccion = await direcciones?.buscarDelCliente(dirId, cliente.id, t);
+          if (!direccion) throw new ErrorNegocio('Dirección no encontrada', 404);
+        }
+
+        const { lineas, total: subtotal, sucursalId } = await reservarStock(cantidades, grupos, t);
         const sucursal = await sucursalQueRecibe(sucursalId, usuario, {
           programado: Boolean(retiro),
           modalidad,
           retiro
         });
         if (retiro) validarHorarioDeRetiro(sucursal.horario, retiro, aLocal);
+
+        const datosEnvio = esDomicilio
+          ? evaluarEnvioParaPedido({ sucursal, direccion, subtotal })
+          : { distancia_km: null, costo_envio: 0, valor_total: subtotal, direccion_entrega: null };
+
         const mesaId = await mesaValida(mesa_id, { deCliente, modalidad, sucursalId }, t);
         // El primer pedido afilia al cliente al restaurante (RN-27); un
         // cliente bloqueado ahí no puede pedir. El consumidor final no se
@@ -275,9 +326,9 @@ export const crearPedidoService = ({
           : await empleadoValido(empleado_preparacion_id, 'empleado_preparacion_id', sucursalId, t);
 
         const { fecha, hora } = reloj();
-        // Pedido en línea: código de retiro distinto de los activos de la sucursal (RF-98).
+        // Pedido en línea o a domicilio: código de retiro distinto de los activos de la sucursal (RF-98).
         const codigoRetiro =
-          modalidad === 'en línea'
+          modalidad === 'en línea' || esDomicilio
             ? generarCodigoRetiro({
                 ocupados: await pedidos.codigosActivos(sucursalId, t),
                 ...(generarNumero && { generar: generarNumero })
@@ -290,14 +341,18 @@ export const crearPedidoService = ({
             hora,
             modalidad,
             estado: 'solicitado',
-            valor_total: total,
+            valor_total: datosEnvio.valor_total,
             cliente_id: cliente.id,
             empleado_id: empleadoId,
             empleado_preparacion_id: preparacionId,
             sucursal_id: sucursalId,
             mesa_id: mesaId,
             hora_retiro: retiro,
-            codigo_retiro: codigoRetiro
+            codigo_retiro: codigoRetiro,
+            direccion_id: direccion ? direccion.id : null,
+            direccion_entrega: datosEnvio.direccion_entrega,
+            distancia_km: datosEnvio.distancia_km,
+            costo_envio: datosEnvio.costo_envio
           },
           t
         );
@@ -324,19 +379,36 @@ export const crearPedidoService = ({
         }
 
         const estadoAnterior = pedido.estado;
-        if (estado) validarTransicion(pedido.estado, estado, usuario.rol?.toLowerCase());
-
-        // Entregar un pedido en línea exige el código que tiene el cliente (RF-98).
-        // Un código erróneo cuenta como intento y se guarda aunque se rechace
-        // la entrega: el error se lanza ya confirmada la transacción.
         if (entrega_sin_codigo !== undefined && typeof entrega_sin_codigo !== 'boolean') {
           throw new ErrorNegocio('entrega_sin_codigo debe ser true o false');
         }
         if (entrega_sin_codigo && estado !== 'entregado') {
           throw new ErrorNegocio('entrega_sin_codigo solo aplica al pasar el pedido a entregado');
         }
-        // Salida del bloqueo: un admin entrega sin código el pedido que agotó los intentos.
         const sinCodigo = entrega_sin_codigo === true;
+
+        // M14 regla 3: PUT /pedidos/:id no cambia modalidad desde ni hacia domicilio.
+        if (modalidad !== undefined) {
+          validarModalidad(modalidad);
+          if (modalidad !== pedido.modalidad && (pedido.modalidad === 'domicilio' || modalidad === 'domicilio')) {
+            throw new ErrorNegocio('No se puede cambiar la modalidad desde ni hacia domicilio');
+          }
+        }
+
+        // M14 regla 2: en camino y entregado de un pedido a domicilio solo por /entregas
+        // (salvo entrega_sin_codigo del admin, desde en camino y con pago aprobado).
+        if (pedido.modalidad === 'domicilio') {
+          if (estado === 'en camino') {
+            throw new ErrorNegocio('Los pedidos a domicilio pasan a "en camino" desde /entregas', 409);
+          }
+          if (estado === 'entregado' && !sinCodigo) {
+            throw new ErrorNegocio('Los pedidos a domicilio se entregan desde /entregas', 409);
+          }
+        }
+
+        if (estado) validarTransicion(pedido.estado, estado, usuario.rol?.toLowerCase(), pedido.modalidad);
+
+        // Salida del bloqueo: un admin entrega sin código el pedido que agotó los intentos.
         if (sinCodigo) {
           const permiso = evaluarEntregaSinCodigo(pedido, { esAdmin: usuario.rol === ROL.ADMIN });
           if (permiso === 'sin_permiso') {
@@ -345,7 +417,18 @@ export const crearPedidoService = ({
           if (permiso === 'no_bloqueado') {
             throw new ErrorNegocio('entrega_sin_codigo solo se permite si el pedido agotó los intentos del código');
           }
+          if (pedido.modalidad === 'domicilio') {
+            const pago = await pagos.bloquearDelPedido(pedido.id, t);
+            if (!pago || pago.estado !== 'aprobado') {
+              throw new ErrorNegocio('El pedido a domicilio debe estar pagado para entregarlo sin código', 409, {
+                codigo: 'cobro_requerido'
+              });
+            }
+          }
         }
+        // Entregar un pedido en línea exige el código que tiene el cliente (RF-98).
+        // Un código erróneo cuenta como intento y se guarda aunque se rechace
+        // la entrega: el error se lanza ya confirmada la transacción.
         if (!sinCodigo && estado === 'entregado' && (modalidad ?? pedido.modalidad) === 'en línea') {
           const veredicto = evaluarCodigoDeEntrega(pedido, codigo_retiro);
           if (veredicto === 'bloqueado') {
@@ -367,7 +450,6 @@ export const crearPedidoService = ({
         if (empleado_preparacion_id) {
           await empleadoValido(empleado_preparacion_id, 'empleado_preparacion_id', pedido.sucursal_id, t);
         }
-        if (modalidad) validarModalidad(modalidad);
         if (modalidad && modalidad !== 'presencial' && pedido.mesa_id) {
           throw new ErrorNegocio('Un pedido con mesa solo puede ser presencial');
         }

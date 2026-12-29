@@ -6,11 +6,11 @@ import { ErrorNegocio } from '../errors/ErrorNegocio.js';
  * puras: se prueban con datos en memoria). Ver DERCAS 5.1 y 5.2.
  */
 
-export const MODALIDADES = ['presencial', 'en línea'];
+export const MODALIDADES = ['presencial', 'en línea', 'domicilio'];
 
 export const MAX_UNIDADES_POR_PRODUCTO = 50;
 
-/** Diagrama de estados (RN-01). Entregado y cancelado son finales. */
+/** Diagrama de estados para presencial y en línea (RN-01). Entregado y cancelado son finales. */
 export const TRANSICIONES = {
   solicitado: ['confirmado', 'en preparación', 'cancelado'],
   confirmado: ['en preparación', 'cancelado'],
@@ -20,17 +20,28 @@ export const TRANSICIONES = {
   cancelado: []
 };
 
-export const ESTADOS = Object.keys(TRANSICIONES);
+/** Diagrama de estados para envíos a domicilio (M14): listo → en camino → entregado. */
+export const TRANSICIONES_DOMICILIO = {
+  solicitado: ['confirmado', 'en preparación', 'cancelado'],
+  confirmado: ['en preparación', 'cancelado'],
+  'en preparación': ['listo', 'cancelado'],
+  listo: ['en camino', 'cancelado'],
+  'en camino': ['entregado', 'cancelado'],
+  entregado: [],
+  cancelado: []
+};
+
+export const ESTADOS = ['solicitado', 'confirmado', 'en preparación', 'listo', 'en camino', 'entregado', 'cancelado'];
 
 /** Desde confirmado en adelante el pedido necesita responsable (RN-02). */
-export const ESTADOS_CON_RESPONSABLE = ['confirmado', 'en preparación', 'listo', 'entregado'];
+export const ESTADOS_CON_RESPONSABLE = ['confirmado', 'en preparación', 'listo', 'en camino', 'entregado'];
 
 /** Solo se eliminan pedidos en estos estados (RN-05). */
 export const ESTADOS_ELIMINABLES = ['solicitado', 'cancelado'];
 
 export const validarModalidad = (modalidad) => {
   if (!MODALIDADES.includes(modalidad)) {
-    throw new ErrorNegocio('modalidad debe ser: presencial o en línea');
+    throw new ErrorNegocio('modalidad debe ser: presencial, en línea o domicilio');
   }
 };
 
@@ -162,14 +173,20 @@ export const validarCambioDeMesero = (pedido, cambios) => {
 };
 
 /**
- * Comprueba un cambio de estado (RN-01, RN-03). `rol` es el de quien lo
- * pide; el cocinero no cancela.
+ * Comprueba un cambio de estado (RN-01, RN-03, M14). `rol` es el de quien lo
+ * pide; el cocinero no cancela y un pedido `en camino` solo lo cancela un admin.
  */
-export const validarTransicion = (estadoActual, nuevoEstado, rol) => {
-  if (nuevoEstado === 'cancelado' && !politicas.puede({ rol }, 'pedido.cancelar')) {
-    throw new ErrorNegocio('Los cocineros no tienen permiso para cancelar pedidos', 403);
+export const validarTransicion = (estadoActual, nuevoEstado, rol, modalidad = 'en línea') => {
+  if (nuevoEstado === 'cancelado') {
+    if (estadoActual === 'en camino' && !politicas.puede({ rol }, 'pedido.cancelar_en_camino')) {
+      throw new ErrorNegocio('Solo un administrador puede cancelar un pedido en camino', 403);
+    }
+    if (!politicas.puede({ rol }, 'pedido.cancelar')) {
+      throw new ErrorNegocio('Los cocineros no tienen permiso para cancelar pedidos', 403);
+    }
   }
-  const permitidos = TRANSICIONES[estadoActual] || [];
+  const tabla = modalidad === 'domicilio' ? TRANSICIONES_DOMICILIO : TRANSICIONES;
+  const permitidos = tabla[estadoActual] || [];
   if (!permitidos.includes(nuevoEstado)) {
     throw new ErrorNegocio(
       `No se puede cambiar de "${estadoActual}" a "${nuevoEstado}". Transiciones válidas: ${permitidos.join(', ') || 'ninguna (estado final)'}`

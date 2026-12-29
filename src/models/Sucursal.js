@@ -36,7 +36,33 @@ Sucursal.init(
       get() {
         return comoNumero(this.getDataValue('longitud'));
       }
-    }
+    },
+    // Envíos a domicilio (M14, RN-89): configuración propia de la sucursal.
+    envio_activo: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    envio_radio_km: {
+      type: DataTypes.DECIMAL(5, 2),
+      allowNull: true,
+      get() {
+        return comoNumero(this.getDataValue('envio_radio_km'));
+      }
+    },
+    envio_costo: {
+      type: DataTypes.DECIMAL(10, 2),
+      allowNull: false,
+      defaultValue: 0,
+      get() {
+        return comoNumero(this.getDataValue('envio_costo'));
+      }
+    },
+    envio_minimo: {
+      type: DataTypes.DECIMAL(10, 2),
+      allowNull: false,
+      defaultValue: 0,
+      get() {
+        return comoNumero(this.getDataValue('envio_minimo'));
+      }
+    },
+    envio_minutos_extra: { type: DataTypes.SMALLINT, allowNull: false, defaultValue: 0 }
   },
   {
     sequelize,

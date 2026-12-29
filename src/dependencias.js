@@ -24,12 +24,17 @@ import { crearDispositivoPersonalRepository } from './repositories/dispositivoPe
 import { crearPedidoDemoradoService } from './services/pedidoDemoradoService.js';
 import { crearCalificacionRepository } from './repositories/calificacionRepository.js';
 import { crearIdentidadRepository } from './repositories/identidadRepository.js';
+import { crearDireccionRepository } from './repositories/direccionRepository.js';
+import { crearDireccionService } from './services/direccionService.js';
+import { crearEntregaService } from './services/entregaService.js';
+import { crearCobrosRepartoService } from './services/cobrosRepartoService.js';
 import { crearDispositivoService } from './services/dispositivoService.js';
 import { crearNotificacionService } from './services/notificacionService.js';
 import { crearAvisoCatalogoService } from './services/avisoCatalogoService.js';
 import { crearEnviadorFcm } from './services/push/enviadorFcm.js';
 import { crearFirebaseAdmin } from './services/firebase/admin.js';
 import { crearVerificadorIdentidad } from './services/firebase/verificadorIdentidad.js';
+import { crearVerificadorAppCheck } from './services/firebase/verificadorAppCheck.js';
 import { crearSocialService } from './services/socialService.js';
 import { crearMesaService } from './services/mesaService.js';
 import { crearAfiliacionService } from './services/afiliacionService.js';
@@ -93,7 +98,8 @@ const repositorios = {
   dispositivos: crearDispositivoRepository(modelos),
   dispositivosPersonal: crearDispositivoPersonalRepository(modelos),
   identidades: crearIdentidadRepository(modelos),
-  calificaciones: crearCalificacionRepository(modelos)
+  calificaciones: crearCalificacionRepository(modelos),
+  direcciones: crearDireccionRepository(modelos)
 };
 
 const contrasenias = crearContrasenias(bcrypt);
@@ -104,8 +110,11 @@ const otps = otpService;
 /** Cambiar de pasarela = cambiar esta línea (contrato en pasarelas/pasarelaPago.js). */
 const pasarela = crearPasarelaPayphone(config.payphone);
 
-/** Una sola app de firebase-admin para FCM y la verificación del ingreso social. */
+/** Una sola app de firebase-admin para FCM, el ingreso social y App Check. */
 const firebase = crearFirebaseAdmin({ cuentaServicio: config.firebaseServiceAccount });
+
+/** Comprueba que la petición viene de la app original (RNF-24). */
+export const verificadorAppCheck = crearVerificadorAppCheck({ firebase });
 
 const enviadorFcm = crearEnviadorFcm({ firebase });
 
@@ -172,6 +181,7 @@ export const pedidoService = crearPedidoService({
   empleados: repositorios.empleados,
   carritos: repositorios.carritos,
   sucursales: repositorios.sucursales,
+  direcciones: repositorios.direcciones,
   notificaciones: notificacionService,
   avisos,
   politicas,
@@ -267,6 +277,7 @@ export const privacidadService = crearPrivacidadService({
   dispositivos: repositorios.dispositivos,
   identidades: repositorios.identidades,
   calificaciones: repositorios.calificaciones,
+  direcciones: repositorios.direcciones,
   contrasenias,
   transacciones,
   // Cuenta sin contraseña propia: se confirma volviendo a entrar con el proveedor (RN-33).
@@ -329,4 +340,27 @@ export const recomendadorService = crearRecomendadorService({
   catalogo: sucursalService,
   productos: repositorios.productos,
   calificaciones: repositorios.calificaciones
+});
+
+/** Direcciones de entrega guardadas por el cliente (M14, RF-105). */
+export const direccionService = crearDireccionService({
+  direcciones: repositorios.direcciones,
+  clientes: repositorios.clientes,
+  transacciones
+});
+
+/** Efectivo cobrado por repartidor para el cierre de caja (RF-108). */
+export const cobrosRepartoService = crearCobrosRepartoService({ pagos: repositorios.pagos });
+
+/** Cotización y operación de entregas a domicilio (M14, RF-104, RF-106 a RF-108). */
+export const entregaService = crearEntregaService({
+  pedidos: repositorios.pedidos,
+  pagos: repositorios.pagos,
+  sucursales: repositorios.sucursales,
+  direcciones: repositorios.direcciones,
+  empleados: repositorios.empleados,
+  transacciones,
+  notificaciones: notificacionService,
+  politicas,
+  rolDeCargo
 });

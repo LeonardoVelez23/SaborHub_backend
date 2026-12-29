@@ -22,7 +22,19 @@ export const crearPrivacidadRepository = (m) => ({
   pedidos: (clienteId) =>
     m.Pedido.findAll({
       where: { cliente_id: clienteId },
-      attributes: ['id', 'fecha', 'hora', 'modalidad', 'estado', 'valor_total', 'hora_retiro'],
+      attributes: [
+        'id',
+        'fecha',
+        'hora',
+        'modalidad',
+        'estado',
+        'valor_total',
+        'hora_retiro',
+        'costo_envio',
+        'distancia_km',
+        'direccion_entrega',
+        'en_camino_en'
+      ],
       include: [
         {
           model: m.DetallePedido,
@@ -42,5 +54,12 @@ export const crearPrivacidadRepository = (m) => ({
       transaction: t
     }),
 
-  vaciarCarrito: (clienteId, t) => m.CarritoItem.destroy({ where: { cliente_id: clienteId }, transaction: t })
+  vaciarCarrito: (clienteId, t) => m.CarritoItem.destroy({ where: { cliente_id: clienteId }, transaction: t }),
+
+  /** Al eliminar la cuenta se borra la copia de la dirección en los pedidos (RN-93, LOPDP). */
+  limpiarDireccionesDePedidos: (clienteId, t) =>
+    m.Pedido.update(
+      { direccion_entrega: null, direccion_id: null },
+      { where: { cliente_id: clienteId }, transaction: t }
+    )
 });

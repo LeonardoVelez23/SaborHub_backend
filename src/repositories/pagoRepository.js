@@ -1,7 +1,9 @@
+import { Op } from 'sequelize';
+import { config } from '../config/env.js';
 import { sinDuplicados } from '../errors/RegistroDuplicado.js';
 import { filtroSucursal } from './alcance.js';
 
-const PEDIDO_RESUMEN = ['id', 'fecha', 'valor_total', 'estado'];
+const PEDIDO_RESUMEN = ['id', 'fecha', 'valor_total', 'estado', 'distancia_km', 'costo_envio'];
 
 /** Acceso a Pagos. */
 export const crearPagoRepository = (m) => ({
@@ -11,13 +13,59 @@ export const crearPagoRepository = (m) => ({
       include: {
         model: m.Pedido,
         as: 'pedido',
-        attributes: ['id', 'fecha', 'hora', 'valor_total', 'estado', 'modalidad'],
+        attributes: ['id', 'fecha', 'hora', 'valor_total', 'estado', 'modalidad', 'distancia_km', 'costo_envio'],
         where: filtroSucursal(alcance),
         required: true,
         include: { model: m.Cliente, as: 'cliente', attributes: ['id', 'nombres', 'apellidos', 'identificacion'] }
       },
       order: [['fecha', 'DESC']]
     }),
+
+  /**
+   * Efectivo aprobado que cobraron los repartidores, agrupado por repartidor
+   * y sucursal del pedido (RF-108). `desde` y `hasta` son días locales.
+   */
+  cobrosDeRepartidores: async (alcance, { desde, hasta }) => {
+    const { fn, col, where } = m.sequelize;
+    const diaLocal = fn('date', fn('timezone', config.zonaHoraria, col('Pago.fecha')));
+    const filas = await m.Pago.findAll({
+      attributes: [
+        [fn('COUNT', col('Pago.id')), 'cobros'],
+        [fn('SUM', col('Pago.valor')), 'total']
+      ],
+      where: {
+        estado: 'aprobado',
+        metodo_pago: 'efectivo',
+        cobrado_por_id: { [Op.ne]: null },
+        [Op.and]: [where(diaLocal, { [Op.between]: [desde, hasta] })]
+      },
+      include: [
+        {
+          model: m.Pedido,
+          as: 'pedido',
+          attributes: ['sucursal_id'],
+          where: filtroSucursal(alcance),
+          required: true
+        },
+        { model: m.Empleado, as: 'cobradoPor', attributes: ['id', 'nombres', 'apellidos'], required: true }
+      ],
+      group: ['pedido.sucursal_id', 'cobradoPor.id', 'cobradoPor.nombres', 'cobradoPor.apellidos'],
+      order: [
+        [col('cobradoPor.apellidos'), 'ASC'],
+        [col('cobradoPor.nombres'), 'ASC'],
+        [col('cobradoPor.id'), 'ASC'],
+        [col('pedido.sucursal_id'), 'ASC']
+      ],
+      raw: true,
+      nest: true
+    });
+    return filas.map(({ cobros, total, pedido, cobradoPor }) => ({
+      repartidor: { id: cobradoPor.id, nombres: cobradoPor.nombres, apellidos: cobradoPor.apellidos },
+      sucursal_id: pedido.sucursal_id,
+      cobros: Number(cobros),
+      total: Number(total)
+    }));
+  },
 
   /** Pagos de los pedidos de un cliente, del más reciente al más antiguo. */
   listarDeCliente: (clienteId) =>
@@ -45,7 +93,7 @@ export const crearPagoRepository = (m) => ({
       include: {
         model: m.Pedido,
         as: 'pedido',
-        attributes: ['id', 'fecha', 'hora', 'valor_total', 'estado', 'modalidad', 'cliente_id'],
+        attributes: ['id', 'fecha', 'hora', 'valor_total', 'estado', 'modalidad', 'cliente_id', 'distancia_km', 'costo_envio'],
         where: filtroSucursal(alcance),
         required: true,
         include: {

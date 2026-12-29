@@ -43,6 +43,12 @@ Pago.init({
     type: DataTypes.ENUM('pendiente', 'aprobado', 'rechazado', 'reembolsado'),
     allowNull: false,
     defaultValue: 'pendiente'
+  },
+  // Repartidor que cobró en efectivo al entregar (RF-108); NULL si cobró la caja.
+  cobrado_por_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references: { model: 'Empleados', key: 'id' }
   }
 }, {
   sequelize,

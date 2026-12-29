@@ -19,6 +19,16 @@ const diasGracia = (valor) => {
   return Number.isInteger(n) && n >= 0 && n <= 30 ? n : 3;
 };
 
+const MODOS_APP_CHECK = ['off', 'monitor', 'exigir'];
+
+/** Modo de App Check (RN-36). Un valor desconocido se avisa y queda en `off`. */
+export const modoAppCheck = (valor, registro = console) => {
+  const modo = (valor ?? '').trim().toLowerCase() || 'off';
+  if (MODOS_APP_CHECK.includes(modo)) return modo;
+  registro.warn(`[AppCheck] APP_CHECK_MODO debe ser ${MODOS_APP_CHECK.join(', ')}; queda en off`);
+  return 'off';
+};
+
 export const config = {
   port: process.env.PORT || 3000,
   nodeEnv: process.env.NODE_ENV || 'development',
@@ -49,6 +59,8 @@ export const config = {
   // Notificaciones push (RF-46): cuenta de servicio de Firebase, el JSON
   // tal cual o en base64. Sin ella las notificaciones quedan desactivadas.
   firebaseServiceAccount: process.env.FIREBASE_SERVICE_ACCOUNT || '',
+  // Firebase App Check (RNF-24, RN-36): off, monitor o exigir.
+  appCheckModo: modoAppCheck(process.env.APP_CHECK_MODO),
   // Pago con tarjeta (RF-22). Sin token y URL de respuesta el pago con
   // tarjeta queda desactivado (la API responde 503). StoreID es opcional.
   payphone: {
