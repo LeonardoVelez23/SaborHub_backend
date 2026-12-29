@@ -103,6 +103,12 @@ export const crearPagoTarjetaService = ({
       const pedido = await pedidos.buscarConPago(id);
       if (!pedido || pedido.cliente_id !== clienteId) throw new ErrorNegocio('Pedido no encontrado', 404);
       if (pedido.estado === 'cancelado') throw new ErrorNegocio('El pedido está cancelado y no requiere pago');
+      if (pedido.modalidad === 'domicilio' && ['en camino', 'entregado'].includes(pedido.estado)) {
+        throw new ErrorNegocio(
+          'No se puede pagar con tarjeta un pedido a domicilio que ya va en camino o fue entregado',
+          409
+        );
+      }
       if (pedido.pago && !ESTADOS_PAGO_ABIERTOS.includes(pedido.pago.estado)) {
         throw new ErrorNegocio(
           pedido.pago.estado === 'aprobado' ? 'Este pedido ya está pagado' : 'Este pedido ya tiene un pago registrado'

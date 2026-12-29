@@ -14,8 +14,8 @@ router.get('/', restrictTo(GRUPO.GESTION), getAllPagos);
 router.post('/payphone/preparar', restrictTo(GRUPO.CLIENTE), exigirAppCheck, prepararPagoPayphone);
 // Antes de '/:id' para que "mios" no se lea como un id.
 router.get('/mios', restrictTo(GRUPO.CLIENTE), getMisPagos);
-router.get('/pedido/:pedidoId', getPagoByPedido);
-router.get('/:id', getPagoById);
+router.get('/pedido/:pedidoId', restrictTo(GRUPO.CLIENTE, GRUPO.PERSONAL), getPagoByPedido);
+router.get('/:id', restrictTo(GRUPO.CLIENTE, GRUPO.PERSONAL), getPagoById);
 router.post('/', restrictTo(GRUPO.CLIENTE, GRUPO.GESTION), createPago);
 router.put('/:id', restrictTo(GRUPO.GESTION), updatePago);
 router.delete('/:id', restrictTo(GRUPO.ADMIN), deletePago);

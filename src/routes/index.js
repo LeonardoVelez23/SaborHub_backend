@@ -17,6 +17,8 @@ import afiliacionRoutes from './afiliacionRoutes.js';
 import mesaRoutes from './mesaRoutes.js';
 import tareasRoutes from './tareasRoutes.js';
 import dispositivoRoutes from './dispositivoRoutes.js';
+import direccionRoutes from './direccionRoutes.js';
+import entregaRoutes from './entregaRoutes.js';
 import { openapi } from '../docs/openapi.js';
 
 const router = Router();
@@ -41,5 +43,7 @@ router.use('/empleados', empleadoRoutes);
 router.use('/mesas', mesaRoutes);
 router.use('/pedidos', pedidoRoutes);
 router.use('/pagos', pagoRoutes);
+router.use('/direcciones', direccionRoutes);
+router.use('/entregas', entregaRoutes);
 
 export default router;

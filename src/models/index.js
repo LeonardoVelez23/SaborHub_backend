@@ -18,6 +18,7 @@ import Sucursal from './Sucursal.js';
 import ClienteRestaurante from './ClienteRestaurante.js';
 import Mesa from './Mesa.js';
 import CalificacionPedido from './CalificacionPedido.js';
+import DireccionCliente from './DireccionCliente.js';
 
 // --- Asociaciones ---
 
@@ -61,6 +62,16 @@ Pedido.belongsTo(Empleado, { foreignKey: 'empleado_id', as: 'empleadoResponsable
 Empleado.hasMany(Pedido, { foreignKey: 'empleado_preparacion_id', as: 'pedidosPreparados' });
 Pedido.belongsTo(Empleado, { foreignKey: 'empleado_preparacion_id', as: 'empleadoPreparacion' });
 
+// Empleado <-> Pedido (Uno a Muchos) - Reparto (Repartidor, M14)
+Empleado.hasMany(Pedido, { foreignKey: 'repartidor_id', as: 'entregasAsignadas' });
+Pedido.belongsTo(Empleado, { foreignKey: 'repartidor_id', as: 'repartidor' });
+
+// Cliente <-> DireccionCliente <-> Pedido (M14, RN-89)
+Cliente.hasMany(DireccionCliente, { foreignKey: 'cliente_id', as: 'direcciones', onDelete: 'CASCADE' });
+DireccionCliente.belongsTo(Cliente, { foreignKey: 'cliente_id', as: 'cliente' });
+DireccionCliente.hasMany(Pedido, { foreignKey: 'direccion_id', as: 'pedidos' });
+Pedido.belongsTo(DireccionCliente, { foreignKey: 'direccion_id', as: 'direccion' });
+
 // Pedido <-> DetallePedido (Uno a Muchos)
 Pedido.hasMany(DetallePedido, { foreignKey: 'pedido_id', as: 'detalles' });
 DetallePedido.belongsTo(Pedido, { foreignKey: 'pedido_id', as: 'pedido' });
@@ -86,6 +97,10 @@ Producto.belongsToMany(Pedido, {
 // Pedido <-> Pago (Uno a Uno)
 Pedido.hasOne(Pago, { foreignKey: 'pedido_id', as: 'pago' });
 Pago.belongsTo(Pedido, { foreignKey: 'pedido_id', as: 'pedido' });
+
+// Empleado <-> Pago (repartidor que cobró en efectivo al entregar, RF-108)
+Empleado.hasMany(Pago, { foreignKey: 'cobrado_por_id', as: 'cobros', onDelete: 'SET NULL' });
+Pago.belongsTo(Empleado, { foreignKey: 'cobrado_por_id', as: 'cobradoPor' });
 
 // Cliente <-> FotoPerfil (Uno a Uno; se borra con el cliente)
 Cliente.hasOne(FotoPerfil, { foreignKey: 'cliente_id', as: 'foto', onDelete: 'CASCADE' });
@@ -164,5 +179,6 @@ export {
   Sucursal,
   ClienteRestaurante,
   Mesa,
-  CalificacionPedido
+  CalificacionPedido,
+  DireccionCliente
 };

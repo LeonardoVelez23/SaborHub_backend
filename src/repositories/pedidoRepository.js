@@ -34,7 +34,7 @@ export const crearPedidoRepository = (m) => {
   const sucursalConRestaurante = () => ({
     model: m.Sucursal,
     as: 'sucursal',
-    attributes: ['id', 'nombre'],
+    attributes: ['id', 'nombre', 'envio_minutos_extra'],
     include: { model: m.Restaurante, as: 'restaurante', attributes: ['id', 'nombre'] }
   });
 
@@ -43,6 +43,7 @@ export const crearPedidoRepository = (m) => {
     { model: m.Mesa, as: 'mesa', attributes: ['id', 'nombre'] },
     { model: m.Empleado, as: 'empleadoResponsable', attributes: ATRIBUTOS_EMPLEADO },
     { model: m.Empleado, as: 'empleadoPreparacion', attributes: ATRIBUTOS_EMPLEADO },
+    { model: m.Empleado, as: 'repartidor', attributes: ATRIBUTOS_EMPLEADO },
     {
       model: m.DetallePedido,
       as: 'detalles',
@@ -54,6 +55,17 @@ export const crearPedidoRepository = (m) => {
           include: { model: m.Categoria, as: 'categoria', attributes: ['id', 'nombre'] }
         })
       }
+    }
+  ];
+
+  const includeEntrega = () => [
+    { model: m.Cliente, as: 'cliente', attributes: ['id', 'nombres', 'apellidos', 'telefono'] },
+    { model: m.Empleado, as: 'repartidor', attributes: ATRIBUTOS_EMPLEADO },
+    { model: m.Pago, as: 'pago', attributes: ATRIBUTOS_PAGO },
+    {
+      model: m.DetallePedido,
+      as: 'detalles',
+      include: { model: m.Producto, as: 'producto', attributes: ATRIBUTOS_PRODUCTO }
     }
   ];
 
@@ -161,6 +173,33 @@ export const crearPedidoRepository = (m) => {
 
     buscarCompleto: (id, alcance, { conCategoria = false } = {}) =>
       m.Pedido.findOne({ where: porId(id, filtroSucursal(alcance)), include: includeCompleto({ conCategoria }) }),
+
+    /** Entregas a domicilio de la sucursal: disponibles (listos sin repartidor) y del repartidor (listo/en camino). */
+    listarEntregas: async (alcance, repartidorId) => {
+      const filtro = filtroSucursal(alcance);
+      const orden = [['listo_en', 'ASC'], ['id', 'ASC']];
+      const [disponibles, mias] = await Promise.all([
+        m.Pedido.findAll({
+          where: { ...filtro, modalidad: 'domicilio', estado: 'listo', repartidor_id: null },
+          include: includeEntrega(),
+          order: orden
+        }),
+        m.Pedido.findAll({
+          where: {
+            ...filtro,
+            modalidad: 'domicilio',
+            repartidor_id: repartidorId,
+            estado: { [Op.in]: ['listo', 'en camino'] }
+          },
+          include: includeEntrega(),
+          order: orden
+        })
+      ]);
+      return { disponibles, mias };
+    },
+
+    buscarEntrega: (id, alcance) =>
+      m.Pedido.findOne({ where: porId(id, filtroSucursal(alcance)), include: includeEntrega() }),
 
     buscar: (id, alcance, { atributos } = {}) =>
       m.Pedido.findOne({ where: porId(id, filtroSucursal(alcance)), ...(atributos && { attributes: atributos }) }),

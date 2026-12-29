@@ -10,7 +10,7 @@ export const CARGO_ADMIN_RESTAURANTE = 'admin_restaurante';
 export const rolDeCargo = (cargo) => {
   const valor = cargo?.toLowerCase() || '';
   if (['admin', 'administrador', CARGO_SUPERADMIN, CARGO_ADMIN_RESTAURANTE].includes(valor)) return 'admin';
-  if (valor === 'mesero' || valor === 'cajero' || valor === 'cocinero') return valor;
+  if (valor === 'mesero' || valor === 'cajero' || valor === 'cocinero' || valor === 'repartidor') return valor;
   return 'empleado';
 };
 
@@ -34,6 +34,7 @@ export const ROL = Object.freeze({
   CAJERO: 'cajero',
   MESERO: 'mesero',
   COCINERO: 'cocinero',
+  REPARTIDOR: 'repartidor',
   CLIENTE: 'cliente'
 });
 
@@ -58,6 +59,8 @@ export const GRUPO = Object.freeze({
   ATENCION,
   OPERACION,
   PERSONAL: grupo(ATENCION, ROL.COCINERO),
+  /** Repartidores de la sucursal (M14): no entran en PERSONAL ni ven /pedidos o /pagos. */
+  REPARTO: grupo(ROL.REPARTIDOR),
   /** El propio cliente o el admin (cuenta del cliente). */
   CLIENTE_O_ADMIN: grupo(ROL.CLIENTE, ROL.ADMIN)
 });

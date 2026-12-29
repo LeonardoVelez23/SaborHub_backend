@@ -13,6 +13,7 @@ export const crearPrivacidadService = ({
   dispositivos,
   identidades,
   calificaciones,
+  direcciones = null,
   contrasenias,
   transacciones,
   confirmarSinContrasenia,
@@ -31,6 +32,7 @@ export const crearPrivacidadService = ({
     const telefonos = await dispositivos.delCliente(cliente.id);
     const proveedores = (await identidades?.delCliente(cliente.id)) ?? [];
     const estrellas = (await calificaciones?.delCliente(cliente.id)) ?? [];
+    const direccionesGuardadas = (await direcciones?.listarDelCliente(cliente.id)) ?? [];
 
     return {
       generado_en: ahora().toISOString(),
@@ -87,6 +89,16 @@ export const crearPrivacidadService = ({
         estrellas: c.estrellas,
         calificado_en: c.createdAt
       })),
+      // Direcciones guardadas para entregas a domicilio (M14).
+      direcciones: direccionesGuardadas.map((d) => ({
+        alias: d.alias,
+        calle: d.calle,
+        referencia: d.referencia ?? null,
+        latitud: d.latitud,
+        longitud: d.longitud,
+        creada_en: d.createdAt,
+        actualizada_en: d.updatedAt
+      })),
       aceptacion_legal: cliente.legal_version
         ? { version: cliente.legal_version, aceptado_en: cliente.legal_aceptado_en }
         : null,
@@ -97,6 +109,10 @@ export const crearPrivacidadService = ({
         modalidad: p.modalidad,
         estado: p.estado,
         valor_total: p.valor_total,
+        costo_envio: p.costo_envio ?? 0,
+        distancia_km: p.distancia_km ?? null,
+        direccion_entrega: p.direccion_entrega ?? null,
+        en_camino_en: p.en_camino_en ?? null,
         hora_retiro: p.hora_retiro ?? null,
         productos: p.detalles.map((d) => ({
           producto: d.producto?.nombre ?? null,
@@ -148,6 +164,9 @@ export const crearPrivacidadService = ({
       await identidades?.eliminarDelCliente(cliente.id, t);
       // Las estrellas se conservan para el promedio de la sucursal, sin vínculo con el cliente.
       await calificaciones?.anonimizarDelCliente(cliente.id, t);
+      // Direcciones guardadas y copia de dirección en pedidos se borran al eliminar la cuenta (M14).
+      await direcciones?.eliminarDelCliente(cliente.id, t);
+      await privacidad.limpiarDireccionesDePedidos?.(cliente.id, t);
       await clientes.actualizar(
         cliente,
         {

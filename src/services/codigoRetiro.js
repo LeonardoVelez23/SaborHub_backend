@@ -1,5 +1,6 @@
 import { randomInt, timingSafeEqual } from 'node:crypto';
 import { ErrorNegocio } from '../errors/ErrorNegocio.js';
+import { aplicarPrivacidadDireccion } from './reglasEnvio.js';
 
 /**
  * Código de retiro (RF-98): 4 dígitos que el cliente da al recibir su pedido
@@ -56,17 +57,19 @@ export const evaluarEntregaSinCodigo = ({ codigo_retiro, intentos_codigo = 0 }, 
 };
 
 /**
- * Pedido listo para responder: sin los intentos y, salvo para su cliente,
- * sin el código. Acepta una fila de Sequelize o un objeto plano.
+ * Pedido listo para responder: sin los intentos, sin el código salvo para su
+ * cliente (RF-98) y sin dirección/teléfono del cliente salvo para quien tiene
+ * permiso (RN-93). Acepta una fila de Sequelize o un objeto plano.
  */
-export const presentarPedido = (pedido, { paraCliente }) => {
+export const presentarPedido = (pedido, { paraCliente, puedeVerDireccion = paraCliente }) => {
   if (!pedido) return pedido;
   const { intentos_codigo, codigo_retiro, ...resto } = pedido.toJSON ? pedido.toJSON() : pedido;
-  if (paraCliente) return { ...resto, codigo_retiro: codigo_retiro ?? null };
+  const saneado = aplicarPrivacidadDireccion(resto, { puedeVerDireccion });
+  if (paraCliente) return { ...saneado, codigo_retiro: codigo_retiro ?? null };
   // El personal no ve el código, solo si lo debe pedir y si ya está bloqueado.
   return {
-    ...resto,
-    requiere_codigo: resto.modalidad === 'en línea' && Boolean(codigo_retiro),
+    ...saneado,
+    requiere_codigo: ['en línea', 'domicilio'].includes(saneado.modalidad) && Boolean(codigo_retiro),
     codigo_bloqueado: Boolean(codigo_retiro) && (intentos_codigo ?? 0) >= MAX_INTENTOS_CODIGO
   };
 };
