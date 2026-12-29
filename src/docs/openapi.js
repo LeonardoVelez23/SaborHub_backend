@@ -424,7 +424,8 @@ export const openapi = {
             type: ['string', 'null'],
             description: 'En pagos con Payphone: "Payphone <transactionId>".'
           },
-          estado: ref('EstadoPago')
+          estado: ref('EstadoPago'),
+          cobrado_por_id: { type: ['integer', 'null'], description: 'Repartidor que cobró en efectivo al entregar (RF-108); null si no.' }
         }
       },
       DireccionEntrega: {
@@ -2134,6 +2135,45 @@ export const openapi = {
               mias: lista(ref('Entrega'))
             }
           }),
+          ...E401,
+          ...E403
+        }
+      }
+    },
+    '/entregas/cobros': {
+      get: {
+        tags: ['Envíos a domicilio'],
+        summary: 'Efectivo cobrado por cada repartidor, para el cierre de caja (RF-108)',
+        description:
+          'Suma los pagos en efectivo aprobados que cobró cada repartidor al entregar, por día de cobro en hora local. No incluye lo cobrado en caja ni con tarjeta. Fechas incluidas; sin `desde` ni `hasta`: hoy; solo `desde`: hasta hoy; solo `hasta`: ese día.',
+        'x-reglas': ['RN-21'],
+        ...protegido(GRUPO.GESTION),
+        parameters: [
+          { name: 'desde', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'hasta', in: 'query', schema: { type: 'string', format: 'date' } }
+        ],
+        responses: {
+          ...ok('Resumen', {
+            type: 'object',
+            properties: {
+              desde: { type: 'string', format: 'date' },
+              hasta: { type: 'string', format: 'date' },
+              total: { type: 'number' },
+              repartidores: lista({
+                type: 'object',
+                properties: {
+                  repartidor: {
+                    type: 'object',
+                    properties: { id: { type: 'integer' }, nombres: { type: 'string' }, apellidos: { type: 'string' } }
+                  },
+                  sucursal_id: { type: 'integer' },
+                  cobros: { type: 'integer', description: 'Pedidos cobrados' },
+                  total: { type: 'number' }
+                }
+              })
+            }
+          }),
+          ...E400,
           ...E401,
           ...E403
         }

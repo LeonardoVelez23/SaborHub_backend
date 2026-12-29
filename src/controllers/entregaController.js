@@ -1,4 +1,4 @@
-import { entregaService } from '../dependencias.js';
+import { cobrosRepartoService, entregaService } from '../dependencias.js';
 
 /** Cotización y entregas a domicilio (RF-104, RF-106 a RF-108): solo HTTP. */
 
@@ -14,6 +14,17 @@ export const cotizarEntrega = async (req, res, next) => {
 export const listarEntregas = async (req, res, next) => {
   try {
     const data = await entregaService.listar(req.user);
+    res.status(200).json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** Cierre de caja: GET /entregas/cobros?desde=&hasta= (RF-108). */
+export const listarCobros = async (req, res, next) => {
+  try {
+    const { desde, hasta } = req.query;
+    const data = await cobrosRepartoService.resumen(req.user, { desde, hasta });
     res.status(200).json({ success: true, data });
   } catch (error) {
     next(error);

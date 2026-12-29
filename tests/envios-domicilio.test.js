@@ -644,6 +644,72 @@ describe('Envíos a domicilio (M14, CA-120 a CA-124)', () => {
       });
     });
 
+    it('GET /entregas/cobros: suma por repartidor solo el efectivo que cobró al entregar (RF-108)', async () => {
+      const entregar = async (ped, token, cuerpo) => {
+        await pasarAListo(ped.id);
+        await api().post(`/api/v1/entregas/${ped.id}/tomar`).set(auth(token));
+        await api().post(`/api/v1/entregas/${ped.id}/en-camino`).set(auth(token));
+        const res = await api()
+          .post(`/api/v1/entregas/${ped.id}/entregar`)
+          .set(auth(token))
+          .send({ codigo_retiro: ped.codigo_retiro, ...cuerpo });
+        expect(res.status).toBe(200);
+      };
+      const cobros = (token, query = {}) => api().get('/api/v1/entregas/cobros').query(query).set(auth(token));
+      const nuevo = async () => (await pedirDomicilio(dir.id, { cantidad: 2 })).body.data;
+      const deCaja = await nuevo();
+      const deRep2 = await nuevo();
+      const ayer = await nuevo();
+
+      await entregar(pedido, tokenRep1, { cobro_efectivo: true });
+      await entregar(deRep2, tokenRep2, { cobro_efectivo: true });
+      // Cobrado en caja en efectivo y llevado por rep1: no es dinero de rep1.
+      await Pago.create({ pedido_id: deCaja.id, fecha: new Date(), valor: 8.5, metodo_pago: 'efectivo', estado: 'aprobado' });
+      await entregar(deCaja, tokenRep1, {});
+      // 23:30 en Ecuador del 10-12 = 04:30 UTC del 11-12: cuenta el día local.
+      await entregar(ayer, tokenRep1, { cobro_efectivo: true });
+      await Pago.update({ fecha: new Date('2026-12-11T04:30:00Z') }, { where: { pedido_id: ayer.id } });
+
+      const hoy = await cobros(tokenCajero);
+      expect(hoy.status).toBe(200);
+      expect(hoy.body.data.total).toBe(17);
+      expect(hoy.body.data.repartidores).toHaveLength(2);
+      expect(hoy.body.data.repartidores).toEqual(
+        expect.arrayContaining([
+          {
+            repartidor: { id: rep1.id, nombres: rep1.nombres, apellidos: rep1.apellidos },
+            sucursal_id: sucursal.id,
+            cobros: 1,
+            total: 8.5
+          },
+          expect.objectContaining({ repartidor: expect.objectContaining({ id: rep2.id }), cobros: 1, total: 8.5 })
+        ])
+      );
+
+      expect((await cobros(tokenAdminRest, { hasta: '2026-12-10' })).body.data).toMatchObject({
+        desde: '2026-12-10',
+        hasta: '2026-12-10',
+        total: 8.5
+      });
+      expect((await cobros(tokenAdmin, { desde: '2026-12-11', hasta: '2026-12-11' })).body.data).toMatchObject({
+        total: 0,
+        repartidores: []
+      });
+
+      expect((await cobros(tokenAdmin, { desde: '10/12/2026' })).status).toBe(400);
+      expect((await cobros(tokenAdmin, { desde: '2026-12-11', hasta: '2026-12-10' })).status).toBe(400);
+      for (const token of [tokenRep1, tokenMesero, tokenCocinero, tokenAna]) {
+        expect((await cobros(token)).status).toBe(403);
+      }
+
+      // Otra sucursal no ve estos cobros (RN-21).
+      const cajeroOtra = await crearEmpleado('cajero', {
+        restaurante_id: otraSucursal.restaurante_id,
+        sucursal_id: otraSucursal.id
+      });
+      expect((await cobros(await login(cajeroOtra))).body.data.repartidores).toEqual([]);
+    });
+
     it('PUT /pedidos/:id: rechaza cambio de modalidad, en camino y entregado (409), permite entrega_sin_codigo solo pagado desde en camino, y solo admin cancela en camino', async () => {
       // No cambia modalidad desde ni hacia domicilio (400).
       expect(

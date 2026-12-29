@@ -39,6 +39,7 @@
   "empleadoRoutes.js DELETE /:id": "admin",
   "entregaRoutes.js POST /cotizar": "cliente",
   "entregaRoutes.js GET /": "repartidor",
+  "entregaRoutes.js GET /cobros": "admin,cajero,empleado",
   "entregaRoutes.js POST /:id/tomar": "repartidor",
   "entregaRoutes.js POST /:id/en-camino": "repartidor",
   "entregaRoutes.js POST /:id/entregar": "repartidor",

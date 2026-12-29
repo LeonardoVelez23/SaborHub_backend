@@ -27,6 +27,7 @@ import { crearIdentidadRepository } from './repositories/identidadRepository.js'
 import { crearDireccionRepository } from './repositories/direccionRepository.js';
 import { crearDireccionService } from './services/direccionService.js';
 import { crearEntregaService } from './services/entregaService.js';
+import { crearCobrosRepartoService } from './services/cobrosRepartoService.js';
 import { crearDispositivoService } from './services/dispositivoService.js';
 import { crearNotificacionService } from './services/notificacionService.js';
 import { crearAvisoCatalogoService } from './services/avisoCatalogoService.js';
@@ -343,6 +344,9 @@ export const direccionService = crearDireccionService({
   clientes: repositorios.clientes,
   transacciones
 });
+
+/** Efectivo cobrado por repartidor para el cierre de caja (RF-108). */
+export const cobrosRepartoService = crearCobrosRepartoService({ pagos: repositorios.pagos });
 
 /** Cotización y operación de entregas a domicilio (M14, RF-104, RF-106 a RF-108). */
 export const entregaService = crearEntregaService({

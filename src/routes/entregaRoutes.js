@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   cotizarEntrega,
   listarEntregas,
+  listarCobros,
   tomarEntrega,
   marcarEnCamino,
   entregarPedido,
@@ -16,6 +17,8 @@ router.use(verifyToken);
 
 router.post('/cotizar', restrictTo(GRUPO.CLIENTE), cotizarEntrega);
 router.get('/', restrictTo(GRUPO.REPARTO), listarEntregas);
+// La caja cuadra el efectivo de cada repartidor (RF-108).
+router.get('/cobros', restrictTo(GRUPO.GESTION), listarCobros);
 router.post('/:id/tomar', restrictTo(GRUPO.REPARTO), tomarEntrega);
 router.post('/:id/en-camino', restrictTo(GRUPO.REPARTO), marcarEnCamino);
 router.post('/:id/entregar', restrictTo(GRUPO.REPARTO), entregarPedido);

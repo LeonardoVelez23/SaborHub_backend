@@ -98,6 +98,10 @@ Producto.belongsToMany(Pedido, {
 Pedido.hasOne(Pago, { foreignKey: 'pedido_id', as: 'pago' });
 Pago.belongsTo(Pedido, { foreignKey: 'pedido_id', as: 'pedido' });
 
+// Empleado <-> Pago (repartidor que cobró en efectivo al entregar, RF-108)
+Empleado.hasMany(Pago, { foreignKey: 'cobrado_por_id', as: 'cobros', onDelete: 'SET NULL' });
+Pago.belongsTo(Empleado, { foreignKey: 'cobrado_por_id', as: 'cobradoPor' });
+
 // Cliente <-> FotoPerfil (Uno a Uno; se borra con el cliente)
 Cliente.hasOne(FotoPerfil, { foreignKey: 'cliente_id', as: 'foto', onDelete: 'CASCADE' });
 FotoPerfil.belongsTo(Cliente, { foreignKey: 'cliente_id', as: 'cliente' });

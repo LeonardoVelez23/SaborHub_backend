@@ -42,6 +42,7 @@ Fuente: DERCAS 14.9 (RF-103 a RF-108, RN-89 a RN-93, CA-120 a CA-124). El seguim
 | DELETE /direcciones/:id | cliente | los pedidos conservan su copia |
 | POST /entregas/cotizar | cliente | `{sucursal_id, direccion_id, subtotal}` → `{disponible, motivo, distancia_km, costo_envio, minimo, minutos_extra}`; `motivo` es null o uno de los `codigo` del punto 3.4 |
 | GET /entregas | repartidor | `{disponibles: [...], mias: [...]}`: listos sin repartidor de su sucursal y los suyos en `listo` o `en camino`; cada uno con productos, total, `costo_envio`, `distancia_km`, `pagado`; los suyos, además, dirección, nombre y teléfono del cliente |
+| GET /entregas/cobros?desde&hasta | admin, cajero, empleado | cierre de caja (RF-108): `{desde, hasta, total, repartidores: [{repartidor, sucursal_id, cobros, total}]}`; solo efectivo cobrado al entregar (`Pagos.cobrado_por_id`); sin fechas, hoy |
 | POST /entregas/:id/tomar | repartidor | regla 7 |
 | POST /entregas/:id/en-camino | repartidor asignado | `listo → en camino`, fija `en_camino_en` |
 | POST /entregas/:id/entregar | repartidor asignado | `{codigo_retiro, cobro_efectivo?}`; mismos mensajes y 429 que RF-98 |

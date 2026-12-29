@@ -222,7 +222,9 @@ export const crearEntregaService = ({
             metodo_pago: 'efectivo',
             // Un pago pendiente por otro método deja su referencia: ya no aplica.
             numero_referencia: null,
-            estado: 'aprobado'
+            estado: 'aprobado',
+            // El cierre de caja suma por quien recibió el dinero (RF-108).
+            cobrado_por_id: usuario.id
           };
           if (!pago) {
             await pagos.crear({ pedido_id: pedido.id, ...datosPago }, t);
