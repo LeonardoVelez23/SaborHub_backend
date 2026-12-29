@@ -41,6 +41,15 @@ const E400 = error('400', 'Datos inválidos o regla de negocio incumplida (el me
 const E401 = error('401', 'Sin token, token inválido o vencido, o usuario eliminado');
 const E403 = error('403', 'El rol no tiene permiso o el recurso es de otro usuario');
 const E404 = error('404', 'No encontrado');
+/** Cabecera de Firebase App Check en las rutas que solo usa la app (RNF-24, RN-36). */
+const APP_CHECK = {
+  name: 'X-Firebase-AppCheck',
+  in: 'header',
+  required: false,
+  schema: { type: 'string' },
+  description:
+    'Token de Firebase App Check. Con APP_CHECK_MODO=exigir es obligatorio: sin un token válido responde 401 con `codigo: app_check` (no cierra la sesión). En POST /clientes no aplica al personal con sesión.'
+};
 const E429 = error('429', 'Demasiados intentos (límite de /auth)');
 
 const protegido = (roles) => ({
@@ -2001,4 +2010,24 @@ for (const ruta of RUTAS_REVALIDABLES) {
     'Cache-Control': { schema: { const: 'no-cache' } }
   };
   op.responses['304'] = { description: 'Sin cambios desde el ETag de If-None-Match (sin cuerpo).' };
+}
+
+/** Operaciones que piden App Check: la cabecera se añade a cada una. */
+export const RUTAS_CON_APP_CHECK = Object.freeze([
+  ['/clientes', 'post'],
+  ['/auth/biometrico', 'post'],
+  ['/auth/biometrico', 'delete'],
+  ['/auth/biometrico/activar', 'post'],
+  ['/auth/social', 'post'],
+  ['/auth/social/registro', 'post'],
+  ['/auth/social/vincular', 'post'],
+  ['/auth/social/{proveedor}', 'delete'],
+  ['/pagos/payphone/preparar', 'post'],
+  ['/dispositivos', 'put'],
+  ['/dispositivos', 'delete']
+]);
+
+for (const [ruta, metodo] of RUTAS_CON_APP_CHECK) {
+  const operacion = openapi.paths[ruta][metodo];
+  operacion.parameters = [...(operacion.parameters ?? []), APP_CHECK];
 }

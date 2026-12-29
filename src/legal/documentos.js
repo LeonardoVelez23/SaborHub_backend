@@ -32,7 +32,7 @@
  * titular de la plataforma, y un abogado debe revisar el texto antes de
  * publicar la app en las tiendas.
  */
-export const VERSION_LEGAL = '2026-12-15';
+export const VERSION_LEGAL = '2026-12-29';
 
 export const RESPONSABLE = {
   nombre: 'SaborHub, plataforma de pedidos a restaurantes',
@@ -215,7 +215,7 @@ const privacidad = {
       titulo: '5. Para qué usamos tus datos y con qué base legal',
       parrafos: [
         'Crear y administrar tu cuenta, identificarte al iniciar sesión, recibir, preparar y entregar tus pedidos, registrar sus pagos y enviarte por correo los códigos para recuperar tu contraseña. Base legal: la ejecución del contrato que aceptas al registrarte (LOPDP, art. 7 num. 5).',
-        'Proteger tu cuenta y la plataforma: cerrar sesiones vencidas, limitar los intentos de inicio de sesión, detectar accesos indebidos y conservar registros técnicos. Base legal: nuestro interés legítimo en la seguridad del servicio, que también te protege (arts. 7 num. 8 y 9).',
+        'Proteger tu cuenta y la plataforma: cerrar sesiones vencidas, limitar los intentos de inicio de sesión, detectar accesos indebidos, comprobar que las solicitudes vienen de la aplicación original (Firebase App Check, que con Google Play Integrity evalúa la aplicación y el dispositivo) y conservar registros técnicos. Base legal: nuestro interés legítimo en la seguridad del servicio, que también te protege (arts. 7 num. 8 y 9).',
         'Llevar la contabilidad y cumplir las obligaciones tributarias de cada restaurante con los registros de pedidos y pagos. Base legal: el cumplimiento de una obligación legal (art. 7 num. 2).',
         'Avisarte por notificación cuando cambia el estado de tu pedido o de tu pago. Base legal: tu consentimiento, que das al permitir las notificaciones en tu teléfono y que puedes retirar cuando quieras desde Perfil o desde los ajustes del teléfono (arts. 7 num. 1 y 8).',
         'Detectar y corregir fallos de la aplicación con los reportes de fallos. Base legal: nuestro interés legítimo en que la aplicación funcione bien (art. 7 num. 8). Puedes desactivar el envío en Perfil → Privacidad y datos.',
@@ -239,7 +239,7 @@ const privacidad = {
       parrafos: [
         'Restaurantes: cuando haces un pedido en un restaurante, le comunicamos solo los datos necesarios para atenderlo: tus nombres y apellidos, tu identificación (si se necesita para la factura), tu correo o teléfono para contactarte por ese pedido, el detalle del pedido y su pago. El restaurante los usa solo para preparar y entregar tu pedido, cobrarlo, facturarlo y atender tus reclamos; no puede usarlos para publicidad ni cederlos. Un restaurante no ve tus pedidos en otros restaurantes ni a los clientes que nunca le han pedido.',
         'Dentro de cada restaurante, su personal (caja, cocina, meseros y administración) accede solo a lo que necesita según su cargo. Desde Perfil puedes pedir que un restaurante deje de verte; volverá a verte si le haces un pedido nuevo. Cada restaurante también puede bloquear tu cuenta en sus locales, sin afectar el resto de la plataforma.',
-        'Encargados del tratamiento: empresas que nos prestan servicios y tratan los datos solo por nuestra cuenta y según nuestras instrucciones, sin usarlos para fines propios (LOPDP, art. 34): Railway (servidor de la aplicación), Supabase (base de datos, alojada en Estados Unidos), Brevo (envío de los correos con códigos, Unión Europea) y Google, mediante Firebase (envío de las notificaciones con Firebase Cloud Messaging, reportes de fallos con Crashlytics y configuración de la aplicación con Remote Config, Estados Unidos).',
+        'Encargados del tratamiento: empresas que nos prestan servicios y tratan los datos solo por nuestra cuenta y según nuestras instrucciones, sin usarlos para fines propios (LOPDP, art. 34): Railway (servidor de la aplicación), Supabase (base de datos, alojada en Estados Unidos), Brevo (envío de los correos con códigos, Unión Europea) y Google, mediante Firebase (envío de las notificaciones con Firebase Cloud Messaging, reportes de fallos con Crashlytics, configuración de la aplicación con Remote Config y comprobación de que usas la aplicación original con App Check, Estados Unidos).',
         'Payphone procesa los pagos con tarjeta: recibe directamente en su página los datos de la tarjeta que escribes y, de nosotros, solo el monto y una referencia del pedido. Trata esos datos conforme a su propia política de privacidad.',
         'La aplicación descarga la tipografía de la interfaz desde los servidores de Google, que pueden registrar la dirección IP del teléfono.',
         'El mapa de locales usa teselas de OpenStreetMap: tu teléfono las descarga de los servidores de OpenStreetMap, que pueden registrar la dirección IP del teléfono, como ocurre al navegar por internet. No les enviamos tu ubicación como dato propio. Su tratamiento se rige por la política de privacidad de OpenStreetMap.',
